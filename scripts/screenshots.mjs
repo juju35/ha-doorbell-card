@@ -99,8 +99,9 @@ async function openCard(browser, { file, type, config, theme, width, overrides }
 // document.getAnimations() and of Playwright's `animations: "disabled"`. For the capture each one is redrawn inline,
 // in a shadow root of its own (its styles and ids stay apart), at the same size and with the same filter, so that
 // its animations can be reset (screenshots) or paused and stepped (GIFs). Returns every animation of the page: those
-// of the document and of the shadow roots of the card and of the pictures (document.getAnimations() leaves out the
-// shadow trees). Run before every frame: a card re-render puts the <img> back, and stepping restarts from the same
+// of the document and of every shadow root, the card's and the pictures' included (document.getAnimations() leaves
+// out the shadow trees; a root's getAnimations() includes those of ::before / ::after, which Element.getAnimations()
+// leaves out). Run before every frame: a card re-render puts the <img> back, and stepping restarts from the same
 // times anyway.
 function inlinePictures() {
   const card = document.querySelector("#root").firstElementChild.shadowRoot;
@@ -119,12 +120,20 @@ function inlinePictures() {
     window.pictureRoots.push(host.shadowRoot);
   }
   window.pictureRoots = window.pictureRoots.filter((r) => r.host.isConnected);
-  return [document, card, ...window.pictureRoots].flatMap((r) => r.getAnimations());
+  const out = new Set();
+  const walk = (root) => {
+    for (const a of root.getAnimations()) out.add(a);
+    for (const el of root.querySelectorAll("*")) if (el.shadowRoot) walk(el.shadowRoot);
+  };
+  walk(document);
+  return [...out];
 }
 
-const browser = await chromium.launch(
-  process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}
-);
+// --disable-partial-raster: whole tiles are repainted, so anti-aliased edges never depend on the frames drawn before.
+const browser = await chromium.launch({
+  args: ["--disable-partial-raster"],
+  ...(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}),
+});
 for (const s of shots) {
   const page = await openCard(browser, s);
   for (const sel of s.clicks || []) {
