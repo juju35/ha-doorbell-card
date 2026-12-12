@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.1.8 - 2026-12-10
+## 1.1.8 - 2026-12-12
 
 ### Fixes
 - Translations: a card built while its language was still loading — not yet in the page (masonry view, a view kept in cache, a cold start of the iOS app) — is now redrawn in its language once the file is in, instead of staying in English. A language file that fails to load is fetched again after 1, 2, 4, 8 then 16 s, and the language picked in Home Assistant is fetched at once along with the page's.
