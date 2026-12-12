@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------
-import { CONFIRM_GUARD_MS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, SOUND_RE } from "./constants.js";
+import { CONFIRM_GUARD_MS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, SOUND_RE } from "./constants.js";
 import { BRAND_FINISH, DATA_IMGS, FINISHES, imgTag, pictureUri } from "./picture.js";
 import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
 import { findDevice, resolve, roleKey } from "./registry-based-resolution.js";
@@ -51,6 +51,18 @@ export class DoorbellBase extends HTMLElement {
       if ((ev.key !== "Enter" && ev.key !== " ") || ev.target?.getAttribute?.("role") !== "button") return;
       ev.preventDefault();
       ev.target.click();
+    });
+    // "Hold to talk" / "Hold to open" on the live view (#35): pressed with the pointer, or Enter / Space held down.
+    this._onHoldEnd = () => this._holdEnd();
+    this.shadowRoot.addEventListener("pointerdown", (ev) => this._holdStart(ev));
+    this.shadowRoot.addEventListener("keydown", (ev) => {
+      if ((ev.key === "Enter" || ev.key === " ") && !ev.repeat) this._holdStart(ev);
+    });
+    this.shadowRoot.addEventListener("keyup", (ev) => {
+      if (ev.key === "Enter" || ev.key === " ") this._holdEnd();
+    });
+    this.shadowRoot.addEventListener("contextmenu", (ev) => {
+      if (ev.composedPath().some((n) => n.classList?.contains("hold"))) ev.preventDefault();
     });
     // Escape closes the popup (as Cancel), listened on the window while it is open.
     this._onKey = (ev) => {
@@ -103,8 +115,10 @@ export class DoorbellBase extends HTMLElement {
     this._outside ??= watchOutside(
       (ev) => isOutside(this, ev),
       () => {
-        if (!this._toggled?.size && !this._popup) return;
+        if (!this._toggled?.size && !this._popup && !this._liveFor) return;
         this._toggled = new Map();
+        // The live view opened by a tap goes back to the snapshot.
+        if (this._liveFor) this._setLive(null, false);
         if (this._popup) this._closePopup();
         else this._update();
       },
@@ -170,6 +184,10 @@ export class DoorbellBase extends HTMLElement {
     this._popup = null;
     window.removeEventListener("keydown", this._onKey);
     this._observer?.disconnect();
+    this._holdEnd();
+    this._stopTalk();
+    clearTimeout(this._liveTimer);
+    this._liveFor = null;
     this._stream?.remove();
   }
 
@@ -561,7 +579,139 @@ export class DoorbellBase extends HTMLElement {
   }
 
   _liveView(dev) {
-    return this._config.camera_view === "live" && !!dev.roles.camera && !!customElements.get("ha-camera-stream");
+    if (!dev.roles.camera || !customElements.get("ha-camera-stream")) return false;
+    return this._config.camera_view === "live" || this._liveFor === dev.roles.camera;
+  }
+
+  // A tap on the snapshot opens the live view (#35), unless the camera is always live or `live_on_tap: false`.
+  _tapLive(dev) {
+    return this._config.camera_view !== "live" && this._config.live_on_tap !== false && valid(this._s(dev.roles.camera));
+  }
+
+  // The live view, opened (or closed) by a tap on the camera: back to the snapshot after LIVE_MAX_MS, a click
+  // elsewhere on the page, or another tap. Home Assistant's player is loaded first when no card loaded it yet;
+  // without it, the camera's dialog opens as before.
+  async _setLive(dev, on) {
+    clearTimeout(this._liveTimer);
+    if (on) {
+      const id = dev.roles.camera;
+      if (!(await this._ensurePlayer(id))) return this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
+      this._liveFor = id;
+      this._liveTimer = setTimeout(() => this._setLive(null, false), LIVE_MAX_MS);
+    } else {
+      this._holdEnd();
+      this._stopTalk();
+      this._liveFor = null;
+    }
+    this._lastDeps = null;
+    this._update();
+  }
+
+  async _ensurePlayer(id) {
+    if (customElements.get("ha-camera-stream")) return true;
+    try {
+      const helpers = await window.loadCardHelpers?.();
+      helpers?.createCardElement?.({ type: "picture-entity", entity: id, camera_view: "live" });
+    } catch {
+      // No helpers: the dialog opens instead.
+    }
+    return Promise.race([customElements.whenDefined("ha-camera-stream").then(() => true), new Promise((r) => setTimeout(() => r(false), 2000))]);
+  }
+
+  // Home Assistant's own two-way audio (#35): its player has a microphone and the camera says it can take one over
+  // WebRTC (camera/capabilities), on an HTTPS page. Asked once per camera, the button shows only then.
+  async _checkTalk(id) {
+    if (this._talkFor === id) return;
+    this._talkFor = id;
+    this._talkOk = false;
+    const Player = customElements.get("ha-camera-stream");
+    if (typeof Player?.prototype?.toggleMicrophone !== "function" || !window.isSecureContext) return;
+    let cap = null;
+    try {
+      cap = await Promise.race([this._hass.callWS({ type: "camera/capabilities", entity_id: id }), new Promise((r) => setTimeout(() => r(null), 2500))]);
+    } catch {
+      cap = null;
+    }
+    if (this._talkFor !== id) return;
+    this._talkOk = cap?.two_way_audio === true && (cap.frontend_stream_types || []).includes("web_rtc");
+    if (!this._talkOk) return;
+    this._lastDeps = null;
+    this._update();
+  }
+
+  _micOn() {
+    const st = this._mic?.microphoneState;
+    return st === "on" || st === "connecting";
+  }
+
+  _startTalk() {
+    if (typeof this._stream?.toggleMicrophone !== "function" || this._micOn()) return;
+    this._stream.toggleMicrophone().catch(() => this._holdEnd());
+  }
+
+  _stopTalk() {
+    if (this._micOn()) this._mic.toggleMicrophone().catch(() => {});
+  }
+
+  _holdStart(ev) {
+    const el = ev.composedPath().find((n) => n.classList?.contains("hold"));
+    if (!el || this._hold || el.classList.contains("disabled") || (ev.type === "pointerdown" && ev.button)) return;
+    const { dev } = findDevice(this._hass, this._config);
+    if (!dev) return;
+    ev.preventDefault();
+    const kind = el.dataset.action;
+    const key = ev.type === "keydown";
+    this._hold = { kind, el, key };
+    // Under a key held down, the updates wait as under a press (see the constructor): the ring keeps filling.
+    if (key) this._pressing = true;
+    window.addEventListener("pointerup", this._onHoldEnd, true);
+    window.addEventListener("pointercancel", this._onHoldEnd, true);
+    window.addEventListener("blur", this._onHoldEnd);
+    el.classList.add("held");
+    if (kind === "talk") return this._startTalk();
+    this._hold.timer = setTimeout(() => {
+      this._holdEnd();
+      // Held long enough: the door opens without the confirmation (a lock asking for a code opens its own dialog).
+      if (this._needsCode(dev)) return this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._opener(dev) }, bubbles: true, composed: true }));
+      this._open(dev);
+    }, HOLD_OPEN_MS);
+  }
+
+  _holdEnd() {
+    const h = this._hold;
+    if (!h) return;
+    this._hold = null;
+    clearTimeout(h.timer);
+    h.el.classList.remove("held");
+    window.removeEventListener("pointerup", this._onHoldEnd, true);
+    window.removeEventListener("pointercancel", this._onHoldEnd, true);
+    window.removeEventListener("blur", this._onHoldEnd);
+    if (h.kind === "talk") this._stopTalk();
+    if (h.key) {
+      this._pressing = false;
+      if (this._dirty) this._update();
+    }
+  }
+
+  // The live view's two buttons, on the picture: "Hold to talk" (when the camera can take the microphone) and
+  // "Hold to open" (the door's opener, held HOLD_OPEN_MS).
+  _liveControls(dev) {
+    const out = [];
+    const id = dev.roles.camera;
+    if (this._talkOk && this._talkFor === id) {
+      const on = this._mic?.microphoneState === "on";
+      out.push(`<button class="glass hold talk${on ? " on" : ""}" data-action="talk" aria-pressed="${on}">${svgIcon(ICONS.microphone)}<span>${esc(this._t("hold_talk"))}</span></button>`);
+    }
+    const opener = this._opener(dev);
+    if (opener && this._config.show_actions !== false) {
+      const s = this._s(opener);
+      const busy = Date.now() - (this._opening || 0) < OPENING_MS;
+      const off = !s || s.state === "unavailable";
+      out.push(
+        `<button class="glass hold open${busy ? " busy" : ""}${off ? " disabled" : ""}" data-action="hold_open" style="--hold:${HOLD_OPEN_MS}ms"${off ? ' aria-disabled="true"' : ""}>${svgIcon(domainOf(opener) === "lock" ? ICONS.lock_open : ICONS.door_open)}<span>${esc(this._t("hold_open"))}</span></button>`,
+      );
+    }
+    return out.length ? `<div class="live-controls">${out.join("")}</div>` : "";
   }
 
   // The <img> outlives the renders: a new node has no picture until it has loaded, which would flash the preview.
@@ -579,12 +729,28 @@ export class DoorbellBase extends HTMLElement {
     }
     for (const slot of this.shadowRoot.querySelectorAll?.("[data-stream]") || []) {
       const id = slot.dataset.stream;
-      this._stream ??= document.createElement("ha-camera-stream");
-      this._stream.muted = true;
+      if (!this._stream) {
+        this._stream = document.createElement("ha-camera-stream");
+        // Home Assistant's player tells the microphone's state (off, connecting, on, denied): the button follows it,
+        // and a microphone left on without a hold (a late permission) is turned off.
+        this._stream.addEventListener("microphone-changed", (ev) => {
+          const src = ev.composedPath()[0];
+          if (typeof src?.toggleMicrophone !== "function") return;
+          this._mic = src;
+          if (this._hold?.kind !== "talk" && this._micOn()) this._stopTalk();
+          const on = src.microphoneState === "on";
+          const btn = this.shadowRoot.querySelector('[data-action="talk"]');
+          btn?.classList.toggle("on", on);
+          btn?.setAttribute("aria-pressed", String(on));
+        });
+      }
+      // Opened by a tap, the live view has its sound (to hear the visitor); always live, it stays muted.
+      this._stream.muted = this._liveFor !== id;
       this._stream.controls = false;
       this._stream.allowExoPlayer = true;
       this._stream.hass = this._hass;
       this._stream.stateObj = this._s(id);
+      this._checkTalk(id);
     }
   }
 
@@ -595,7 +761,11 @@ export class DoorbellBase extends HTMLElement {
     // The live stream stops while the card is out of sight (another tab, scrolled away) and starts again after.
     if (this._stream) {
       const slot = this.shadowRoot.querySelector?.("[data-stream]");
-      if (hidden || !slot) this._stream.remove();
+      if (hidden || !slot) {
+        this._holdEnd();
+        this._stopTalk();
+        this._stream.remove();
+      }
       else if (this._stream.parentNode !== slot) slot.appendChild(this._stream);
     }
     if (hidden) return;
@@ -818,6 +988,8 @@ export class DoorbellBase extends HTMLElement {
       const s = this._s(this._opener(dev));
       return this._openPopup({ kind: "confirm", text: this._t("confirm_open", { name: s?.attributes?.friendly_name || this._opener(dev) }) });
     }
+    if (action === "live") return this._setLive(dev, !this._liveFor);
+    if (action === "talk" || action === "hold_open") return;
     if (action === "messages") return this._openPopup({ kind: "messages" });
     if (action === "mute") return this._toggleMute(dev);
     if (entity) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true }));
@@ -908,8 +1080,15 @@ export class DoorbellCard extends DoorbellBase {
   _camera(dev, status) {
     const live = this._liveView(dev);
     const det = status.key === "person" || status.key === "motion";
-    return `<div class="cam${status.key === "ringing" ? " ringing" : ""}" role="button" tabindex="0" data-entity="${esc(dev.roles.camera)}" aria-label="${esc(this._s(dev.roles.camera)?.attributes?.friendly_name || this._t("opt_camera"))}">
+    const tap = this._tapLive(dev);
+    const controls = live ? this._liveControls(dev) : "";
+    const name = this._s(dev.roles.camera)?.attributes?.friendly_name || this._t("opt_camera");
+    // A tap opens the live view (or closes it); always live or `live_on_tap: false`, the camera's dialog as before.
+    const target = tap ? `data-action="live" aria-pressed="${live}"` : `data-entity="${esc(dev.roles.camera)}"`;
+    return `<div class="cam${status.key === "ringing" ? " ringing" : ""}${controls ? " with-controls" : ""}" role="button" tabindex="0" ${target} aria-label="${esc(tap ? this._t(live ? "back_snapshot" : "view_live") : name)}">
       ${this._cameraSlot(dev)}
+      ${tap && !live ? `<span class="glass play">${svgIcon(ICONS.play)}</span>` : ""}
+      ${controls}
       ${live ? `<span class="glass badge live"><span class="dot"></span>${esc(this._t("live"))}</span>` : ""}
       ${det ? `<span class="glass det ${status.cls}">${svgIcon(status.key === "person" ? ICONS.person : ICONS.motion)}${esc(status.text)}</span>` : ""}
       ${status.key === "ringing" ? `<span class="glass banner">${svgIcon(ICONS.bell_ring)}<span>${esc(this._t("someone_at_door"))}</span></span>` : ""}
