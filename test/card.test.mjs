@@ -512,3 +512,49 @@ test("quick messages without tts_engine: Home Assistant Cloud's engine, else the
   eq(lib.defaultTtsEngine({ states: states([["tts.home_assistant_cloud", "unavailable"], ["tts.piper"]]) }), "tts.piper");
   assert.equal(lib.defaultTtsEngine({ states: states([["light.x"]]) }), undefined);
 });
+
+test("visual editor: schema and labels set again once the language's translations are in", () => {
+  // Until its file has loaded, a language reads the English texts (scripts/i18n-split.mjs).
+  const fr = { ...lib.STRINGS.fr };
+  for (const k of Object.keys(fr)) lib.STRINGS.fr[k] = lib.STRINGS.en[k];
+  try {
+    const ed = new lib.DoorbellCardEditor();
+    const config = { type: "custom:doorbell-card", language: "fr" };
+    ed.setConfig(config);
+    ed.hass = makeHass();
+    const form = ed.children[0];
+    const [schema, label] = [form.schema, form.computeLabel];
+    assert.equal(label({ name: "lock" }), lib.STRINGS.en.opt_lock);
+    Object.assign(lib.STRINGS.fr, fr);
+    // The redraw the translations loader asks for once the file is in.
+    ed.setConfig(config);
+    assert.notEqual(form.schema, schema);
+    assert.notEqual(form.computeLabel, label);
+    assert.equal(form.computeLabel({ name: "lock" }), fr.opt_lock);
+    assert.notEqual(JSON.stringify(form.schema), JSON.stringify(schema), "the option labels are translated");
+    // Nothing changed: the form keeps its schema.
+    const kept = form.schema;
+    ed.setConfig(config);
+    ed.hass = makeHass();
+    assert.equal(form.schema, kept);
+  } finally {
+    Object.assign(lib.STRINGS.fr, fr);
+  }
+});
+
+test("charter: no filled button — an outline on a see-through face, at rest and active, in the cards and the popup", () => {
+  const css = [lib.BASE_STYLE, lib.DIALOG_STYLE, lib.FULL_STYLE, lib.MINI_STYLE, lib.BANNER_STYLE].join("\n");
+  // Every rule that styles a button (outside of hover) leaves its face see-through.
+  for (const [, sel, body] of css.matchAll(/([^{}]*(?:\.btn|\.zoom|button)[^{}]*)\{([^}]*)\}/g)) {
+    if (/:hover/.test(sel)) continue;
+    const bg = body.match(/background(?:-color)?:\s*([^;]+)/);
+    if (!bg) continue;
+    // The mini card's zoom button sits on the illustrated banner: its frosted face stays.
+    if (/\.db-banner/.test(sel) && /^rgba\(255,\s*255,\s*255,\s*\.\d+\)$/.test(bg[1].trim())) continue;
+    assert.equal(bg[1].trim(), "transparent", `${sel.trim()} is filled: ${bg[1]}`);
+  }
+  const btn = css.match(/\.btn \{([^}]*)\}/)[1];
+  assert.match(btn, /border: 1px solid color-mix\(in srgb, var\(--primary-text-color, #212121\) 18%, transparent\)/);
+  assert.match(btn, /border-radius: 18px/);
+  assert.match(css, /\.btn\.accent, \.btn\.on \{ border-color: color-mix\(in srgb, var\(--db-accent\) 60%, transparent\); color: color-mix\(in srgb, var\(--db-accent\) 40%/);
+});

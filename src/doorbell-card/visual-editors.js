@@ -92,8 +92,6 @@ export class DoorbellEditorBase extends HTMLElement {
     const defaults = { ...Object.fromEntries(toggles), image: "auto", color: "auto", illustration_theme: "auto", camera_view: "snapshot", collapsed: DEFAULT_COLLAPSED, history_count: DEFAULT_HISTORY_COUNT, history_hours: DEFAULT_HISTORY_HOURS, ring_duration: DEFAULT_RING_SECONDS, refresh_interval: DEFAULT_REFRESH };
     if (!this._form) {
       this._form = document.createElement("ha-form");
-      this._form.computeLabel = (s) => t(this._hass, this._config, `opt_${s.name}`);
-      this._form.computeHelper = (s) => (s.name === "zoom" || s.name === "messages" ? t(this._hass, this._config, `help_${s.name}`) : undefined);
       this._form.addEventListener("value-changed", (ev) => {
         ev.stopPropagation();
         const config = { ...ev.detail.value };
@@ -119,10 +117,20 @@ export class DoorbellEditorBase extends HTMLElement {
       this._dataDeps = dataDeps;
       this._form.data = data;
     }
-    const schemaDeps = [lang(h, this._config), h.entities, h.devices];
+    // The schema carries translated option labels: it is built again when the config is given again too (the redraw
+    // asked once the language's translations are in), and set, with new label and helper functions so that the field
+    // names are translated again as well, only when it changed.
+    const schemaDeps = [lang(h, this._config), h.entities, h.devices, this._config];
     if (!sameDeps(this._schemaDeps, schemaDeps)) {
       this._schemaDeps = schemaDeps;
-      this._form.schema = this._schema();
+      const schema = this._schema();
+      const key = JSON.stringify([lang(h, this._config), schema]);
+      if (key !== this._schemaKey) {
+        this._schemaKey = key;
+        this._form.computeLabel = (s) => t(this._hass, this._config, `opt_${s.name}`);
+        this._form.computeHelper = (s) => (s.name === "zoom" || s.name === "messages" ? t(this._hass, this._config, `help_${s.name}`) : undefined);
+        this._form.schema = schema;
+      }
     }
   }
 }
