@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.2.0 - 2026-12-12
+
+### Features
+- Live view on a tap of the snapshot, with Hold to talk (Home Assistant's two-way audio, when the camera supports it) and Hold to open (held a second, no confirmation); `live_on_tap: false` keeps the camera's dialog (#35).
+
 ## 1.1.8 - 2026-12-12
 
 ### Fixes

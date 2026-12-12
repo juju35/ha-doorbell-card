@@ -558,3 +558,62 @@ test("charter: no filled button — an outline on a see-through face, at rest an
   assert.match(btn, /border-radius: 18px/);
   assert.match(css, /\.btn\.accent, \.btn\.on \{ border-color: color-mix\(in srgb, var\(--db-accent\) 60%, transparent\); color: color-mix\(in srgb, var\(--db-accent\) 40%/);
 });
+
+// A press on a "hold" button of the live view, as the shadow root's pointerdown listener receives it.
+const holdEl = (action) => {
+  const cls = new Set(["hold"]);
+  return { dataset: { action }, classList: { contains: (c) => cls.has(c), add: (c) => cls.add(c), remove: (c) => cls.delete(c) } };
+};
+const press = (card, el) => card.shadowRoot.listeners.pointerdown({ type: "pointerdown", button: 0, composedPath: () => [el], preventDefault() {} });
+
+test("live view (#35): a tap on the snapshot opens it, hold to open opens the door after a second", async () => {
+  const lib2 = load({ now: NOW });
+  // The camera's dialog as before when the card is told so.
+  assert.match(html(mount(lib2.DoorbellCard, { ...FRONT, live_on_tap: false })), /class="cam[^"]*" role="button" tabindex="0" data-entity="camera\./);
+  const card = mount(lib2.DoorbellCard, FRONT);
+  assert.match(html(card), /data-action="live" aria-pressed="false"/);
+  assert.match(html(card), /class="glass play"/);
+  lib2.window.customElements.define("ha-camera-stream", class { addEventListener() {} remove() {} });
+  click(card, { action: "live" });
+  await tick();
+  assert.match(html(card), /data-stream="camera\./);
+  assert.match(html(card), /class="glass badge live"/);
+  assert.match(html(card), /data-action="hold_open"[^>]*>.*Hold to open/s);
+  // No microphone outside HTTPS / without the camera's two-way audio.
+  assert.doesNotMatch(html(card), /Hold to talk/);
+  // Released too early: nothing opens.
+  press(card, holdEl("hold_open"));
+  card._holdEnd();
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.equal(card.hass.calls.length, 0);
+  // Held a second: the latch opens, with no confirmation.
+  press(card, holdEl("hold_open"));
+  await new Promise((r) => setTimeout(r, 1100));
+  eq(card.hass.calls[0], ["lock", "open", { entity_id: "lock.front_door" }]);
+  // Another tap: back to the snapshot.
+  click(card, { action: "live" });
+  await tick();
+  assert.doesNotMatch(html(card), /data-stream=/);
+});
+
+test("live view (#35): hold to talk uses Home Assistant's microphone when the camera has two-way audio", async () => {
+  const lib2 = load({ now: NOW });
+  const toggles = [];
+  lib2.window.customElements.define("ha-camera-stream", class { addEventListener() {} remove() {} toggleMicrophone() { toggles.push(1); return Promise.resolve(); } });
+  lib2.window.isSecureContext = true;
+  const hass = makeHass();
+  hass.callWS = (msg) => Promise.resolve(msg.type === "camera/capabilities" ? { two_way_audio: true, frontend_stream_types: ["hls", "web_rtc"] } : {});
+  const card = mount(lib2.DoorbellCard, FRONT, hass);
+  click(card, { action: "live" });
+  await tick();
+  const cam = card._liveFor;
+  card._stream = new (lib2.window.customElements.get("ha-camera-stream"))();
+  await card._checkTalk(cam);
+  assert.match(html(card), /class="glass hold talk" data-action="talk"/);
+  press(card, holdEl("talk"));
+  assert.equal(toggles.length, 1);
+  // The player reports the microphone on; released, it is turned off.
+  card._mic = { microphoneState: "on", toggleMicrophone: () => (toggles.push(0), Promise.resolve()) };
+  card._holdEnd();
+  assert.deepEqual(toggles, [1, 0]);
+});

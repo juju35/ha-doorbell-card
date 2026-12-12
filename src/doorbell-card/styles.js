@@ -131,6 +131,27 @@ export const FULL_STYLE = `
   .cam .banner { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 13px; padding: 5px 12px; max-width: calc(100% - 24px); box-sizing: border-box; }
   .cam .banner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .cam .banner .icon { color: #ffb74d; animation: db-shake 1s ease-in-out infinite; transform-origin: 50% 12%; }
+  /* The live view opened by a tap (#35): a play mark on the snapshot; live, two smoked-glass buttons held down. */
+  .cam .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; padding: 0;
+               justify-content: center; border-radius: 50%; }
+  .cam .play .icon { width: 24px; height: 24px; }
+  .cam.with-controls .badge { bottom: auto; top: 8px; }
+  .cam.with-controls .banner { bottom: auto; top: 8px; }
+  .live-controls { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
+  .live-controls .hold { pointer-events: auto; position: relative; overflow: hidden; font: inherit; font-size: 13px; font-weight: 500; padding: 6px 12px;
+                         border-radius: 18px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+  .live-controls .hold .icon { width: 18px; height: 18px; }
+  .live-controls .open { margin-left: auto; }
+  .live-controls .open .icon { color: #ffb74d; }
+  .live-controls .hold.disabled { opacity: .5; cursor: default; }
+  .live-controls .hold.busy .icon { animation: db-blink 1s step-end infinite; }
+  /* Talking: the microphone in red. Held to open: a ring fills around the button in HOLD_OPEN_MS. */
+  .live-controls .talk.on { border-color: rgba(255,82,82,.8); }
+  .live-controls .talk.on .icon, .live-controls .talk.held .icon { color: #ff5252; }
+  .live-controls .open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+                                box-shadow: inset 0 0 0 2px #ffb74d; clip-path: inset(0 100% 0 0); }
+  .live-controls .open.held::after { animation: db-fill var(--hold, 1s) linear forwards; }
+  @keyframes db-fill { to { clip-path: inset(0 0 0 0); } }
   .hero { display: flex; gap: 12px; align-items: center; min-width: 0; }
   .hero .picture { width: 72px; height: 112px; }
   .hero .picture img { filter: drop-shadow(0 4px 8px rgba(0,0,0,.18)); }

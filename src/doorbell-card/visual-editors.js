@@ -146,6 +146,7 @@ export class DoorbellCardEditor extends DoorbellEditorBase {
       ["show_title", true],
       ["show_subtitle", true],
       ["show_camera", true],
+      ["live_on_tap", true],
       ["show_last", true],
       ["show_actions", true],
       ["show_details", true],

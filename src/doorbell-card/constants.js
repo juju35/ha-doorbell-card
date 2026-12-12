@@ -50,9 +50,15 @@ export const PENDING_MS = 20000;
 export const CONFIRM_GUARD_MS = 400;
 // Time the Open button shows the request in progress (and ignores another press).
 export const OPENING_MS = 4000;
+// The live view opened by a tap on the snapshot (#35) goes back to the snapshot after this long.
+export const LIVE_MAX_MS = 5 * 60 * 1000;
+// "Hold to open": held this long before the door opens (a ring fills meanwhile), instead of the confirmation.
+export const HOLD_OPEN_MS = 1000;
 export const OPENER_DOMAINS = ["lock", "button", "switch", "script", "input_button"];
 
 export const ICONS = {
+  microphone: "M12,2A3,3 0 0,1 15,5V11A3,3 0 0,1 12,14A3,3 0 0,1 9,11V5A3,3 0 0,1 12,2M19,11C19,14.53 16.39,17.44 13,17.93V21H11V17.93C7.61,17.44 5,14.53 5,11H7A5,5 0 0,0 12,16A5,5 0 0,0 17,11H19Z",
+  play: "M8,5.14V19.14L19,12.14L8,5.14Z",
   doorbell:
     "M10 2h4a3 3 0 0 1 3 3v14a3 3 0 0 1-3 3h-4a3 3 0 0 1-3-3V5a3 3 0 0 1 3-3zM12 4.8a2.2 2.2 0 1 0 0 4.4a2.2 2.2 0 1 0 0-4.4zM12 13.4a2.6 2.6 0 1 0 0 5.2a2.6 2.6 0 1 0 0-5.2z",
   bell_ring:

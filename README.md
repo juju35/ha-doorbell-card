@@ -39,7 +39,7 @@ The cards work on top of the integrations you already use — [Ring](https://www
 - Two cards: a full **Doorbell Card** (`custom:doorbell-card`) and a compact **Doorbell Mini Card** (`custom:doorbell-mini-card`)
 - Drawn video doorbell, dark, white or stainless steel (per brand, or `color`), colored by its state and animated: it **vibrates with sound waves while it rings**, sweeps a radar above its lens on motion and frames a detected person (see [Animations](#animations)); or your own picture
 - Header icon in a tinted round badge taking the color of the state, and a status chip on the title line: **Ringing** (orange), **Person** / **Motion** (blue), **Door unlocked** (orange), **Idle** (green), **Offline** (red)
-- Camera preview: snapshot refreshed every 10 seconds (`refresh_interval`), or the live stream (`camera_view: live`); its frame glows and a banner says someone is at the door while it rings; click it for the camera's more-info dialog
+- Camera preview: snapshot refreshed every 10 seconds (`refresh_interval`), or the live stream (`camera_view: live`); its frame glows and a banner says someone is at the door while it rings. A tap on the snapshot opens the live view (with its sound; another tap, a click elsewhere or 5 minutes bring the snapshot back), where **Hold to talk** speaks through the doorbell (Home Assistant's own two-way audio: a camera that supports it over WebRTC, on an HTTPS page) and **Hold to open** opens the door after a second held (a ring fills, no confirmation). `live_on_tap: false` keeps the camera's more-info dialog on a tap
 - Last visitor: time, day and how long ago, with its snapshot (taken by the card when the ring arrives, or the integration's snapshot image)
 - Ring history from the recorder (last 24 hours by default), with the snapshots the card took for the rings it saw
 - Quick actions, as smoked-glass buttons: **Open** the door or the gate (a lock is opened — or unlocked —, a relay button pressed, a switch or script turned on), always after a confirmation at the top of the card unless `confirm_open: false`; **Message**, a list of quick messages spoken on a speaker (text-to-speech) or shown on the doorbell's display (UniFi Protect LCD message); **Mute** / **Unmute** the chime or the doorbell's button sound
@@ -144,6 +144,7 @@ show_details: true
 show_history: true
 confirm_open: true
 camera_view: snapshot
+live_on_tap: true
 refresh_interval: 10
 ring_duration: 30
 history_hours: 24
@@ -197,6 +198,7 @@ lock: switch.gate_relay
 | `show_history` | both | `true` | Ring history |
 | `confirm_open` | both | `true` | Ask before opening the door; `false` opens at once |
 | `camera_view` | both | `snapshot` | `snapshot` (refreshed every `refresh_interval` seconds) or `live` (the camera's stream, when Home Assistant's camera player is loaded; falls back to the snapshot) |
+| `live_on_tap` | both | `true` | A tap on the snapshot opens the live view, with **Hold to talk** and **Hold to open** (see above); `false`: the camera's more-info dialog, as before. With `camera_view: live` the stream is always shown, with the same two buttons, and a tap opens the dialog |
 | `refresh_interval` | both | `10` | Seconds between two snapshots of the preview (`0`: only when Home Assistant gives a new picture). Nothing is loaded while the card is hidden, and the live stream stops |
 | `ring_duration` | both | `30` | Seconds a ring is shown as **Ringing** after a doorbell `event`, or after a doorbell `binary_sensor` turned on (and while it stays on); also used for motion and person events |
 | `history_hours` | both | `24` | Period of the ring history, in hours |
