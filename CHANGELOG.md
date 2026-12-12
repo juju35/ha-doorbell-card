@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.1.8 - 2026-12-10
+
+### Fixes
+- Translations: a card built while its language was still loading — not yet in the page (masonry view, a view kept in cache, a cold start of the iOS app) — is now redrawn in its language once the file is in, instead of staying in English. A language file that fails to load is fetched again after 1, 2, 4, 8 then 16 s, and the language picked in Home Assistant is fetched at once along with the page's.
+- Buttons follow the charter of the ha-* cards: an outline on a see-through face instead of smoked glass, the main action (Open) and an action that is on with an accent outline and the icon in the accent color, the quick messages with the 18 px radius of the text buttons.
+- Visual editor: the option labels are translated again once the language's file is in.
+
 ## 1.1.7 - 2026-12-10
 
 ### Fixes

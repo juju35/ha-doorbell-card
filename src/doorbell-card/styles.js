@@ -42,16 +42,16 @@ export const BASE_STYLE = `
   :host([hide-subtitle]) .sub { display: none; }
   .sub { font-size: 12px; color: var(--secondary-text-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .warning { padding: 16px; color: color-mix(in srgb, var(--db-warn) 55%, var(--primary-text-color)); }
-  /* Buttons: never filled. Smoked glass with a thin outline; the icon takes the accent color when the action is on. */
+  /* Buttons: never filled (ha-* charter). An outline on a see-through face; the main action and an action that is on
+     get an accent outline, their icon in the accent color. */
   .btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 500;
-         padding: 6px 12px; border-radius: 18px; border: 1px solid var(--db-line); background: var(--db-glass); color: var(--primary-text-color);
-         min-width: 0; box-sizing: border-box; -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
+         padding: 6px 12px; border-radius: 18px; border: 1px solid color-mix(in srgb, var(--primary-text-color, #212121) 18%, transparent);
+         background: transparent; color: var(--primary-text-color); min-width: 0; box-sizing: border-box; }
   .btn span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .btn .icon { color: var(--secondary-text-color); }
-  .btn:not(.disabled):hover { background: var(--db-glass-hover); }
-  .btn.accent { border-color: color-mix(in srgb, var(--db-accent) 55%, transparent); color: var(--db-accent-text); }
+  .btn:not(.disabled):hover { background: color-mix(in srgb, var(--db-accent) 8%, transparent); border-color: color-mix(in srgb, var(--db-accent) 40%, transparent); }
+  .btn.accent, .btn.on { border-color: color-mix(in srgb, var(--db-accent) 60%, transparent); color: color-mix(in srgb, var(--db-accent) 40%, var(--primary-text-color, #212121)); }
   .btn.accent .icon, .btn.on .icon { color: var(--db-accent); }
-  .btn.on { border-color: color-mix(in srgb, var(--db-accent) 40%, var(--db-line)); }
   .btn.round { width: 36px; height: 36px; padding: 0; border-radius: 50%; flex: none; }
   .btn.disabled { opacity: .45; cursor: default; }
   .btn.busy { cursor: progress; }
@@ -103,7 +103,7 @@ export const DIALOG_STYLE = `
   .modal-title .icon { color: var(--db-accent); }
   .modal-actions { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
   .msg-list { display: flex; flex-direction: column; gap: 6px; }
-  .msg-list .btn { justify-content: flex-start; font-weight: 400; text-align: left; border-radius: 12px; padding: 8px 12px; }
+  .msg-list .btn { justify-content: flex-start; font-weight: 400; text-align: left; padding: 8px 12px; }
   .msg-list .btn .icon { color: var(--db-accent); }
 `;
 
