@@ -213,6 +213,9 @@ export class DoorbellBase extends HTMLElement {
     this._seenRing = undefined;
     this._eventOn = false;
     this._eventOffAt = undefined;
+    // `auto_hide_cooldown` / `cooldown` (#38): the names asked in the issue, kept as aliases of `auto_hide_duration`.
+    if (this._config.auto_hide_duration === undefined)
+      this._config.auto_hide_duration = this._config.auto_hide_cooldown ?? this._config.cooldown;
     // Hidden by auto_hide, the card stays in the page (Home Assistant would detach it otherwise), to show again.
     this.connectedWhileHidden = config.auto_hide === true;
     this._startRefresh();

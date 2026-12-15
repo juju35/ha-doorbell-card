@@ -107,6 +107,14 @@ test("auto_hide_duration: seconds, or a text in seconds or minutes", () => {
   assert.equal(seconds("soon"), 60);
 });
 
+test("auto_hide_cooldown / cooldown (#38): the names of the issue, aliases of auto_hide_duration", () => {
+  const seconds = (cfg) => mount(lib.DoorbellCard, { ...FRONT, auto_hide: true, ...cfg })._autoHideSeconds();
+  assert.equal(seconds({ auto_hide_cooldown: "2m" }), 120);
+  assert.equal(seconds({ auto_hide_cooldown: 30 }), 30);
+  assert.equal(seconds({ cooldown: "90s" }), 90);
+  assert.equal(seconds({ auto_hide_duration: "45s", auto_hide_cooldown: "2m" }), 45, "auto_hide_duration wins");
+});
+
 test("auto_hide: shown while the dashboard is edited, in the editor's preview and in the card picker", () => {
   const card = mount(lib.DoorbellCard, { ...FRONT, auto_hide: true });
   assert.equal(card.hidden, true);
