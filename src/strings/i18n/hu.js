@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Előzmények időszaka (óra)",
   opt_ring_duration: "Csöngetés kijelzésének ideje",
   opt_refresh_interval: "Kép frissítése",
+  opt_auto_hide: "Elrejtés nyugalomban (csöngetésre, mozgásra vagy személyre megjelenik)",
+  opt_auto_hide_duration: "Az utolsó esemény után látható ennyi ideig",
   opt_entities: "Entitások (automatikusan felismerve)",
   opt_camera: "Kamera",
   opt_doorbell: "Kapucsengő (esemény vagy bináris érzékelő)",

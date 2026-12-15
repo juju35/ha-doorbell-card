@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------
-import { CONFIRM_GUARD_MS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, SOUND_RE } from "./constants.js";
+import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, SOUND_RE } from "./constants.js";
 import { BRAND_FINISH, DATA_IMGS, FINISHES, imgTag, pictureUri } from "./picture.js";
-import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
+import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, durationSeconds, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
 import { findDevice, resolve, roleKey } from "./registry-based-resolution.js";
 import { BANNER_STYLE, BASE_STYLE, DIALOG_STYLE, FOCUS_SELECTOR, FULL_STYLE, MINI_STYLE, doorbellScene, focusKey, isNight, isOutside, textWidth, watchOutside } from "./styles.js";
 
@@ -77,6 +77,7 @@ export class DoorbellBase extends HTMLElement {
   set hass(hass) {
     this._hass = hass;
     this._watchRing();
+    this._syncAutoHide();
     const deps = this._deps();
     if (deps && sameDeps(this._lastDeps, deps)) return;
     this._lastDeps = deps;
@@ -157,6 +158,7 @@ export class DoorbellBase extends HTMLElement {
     }, 30000);
     this._startRefresh();
     if (this._hass) this._loadHistory();
+    this._syncAutoHide();
     // Back on the page after leaving it: rendered again in its default state.
     if (this._hass && this._config) this._update();
   }
@@ -173,6 +175,7 @@ export class DoorbellBase extends HTMLElement {
     clearTimeout(this._ringTimer);
     clearTimeout(this._pendingTimer);
     clearTimeout(this._openingTimer);
+    clearTimeout(this._autoHideTimer);
     this._opening = 0;
     this._ringTimerFor = undefined;
     this._tick = this._refresh = null;
@@ -208,8 +211,111 @@ export class DoorbellBase extends HTMLElement {
     }
     this._captures = [];
     this._seenRing = undefined;
+    this._eventOn = false;
+    this._eventOffAt = undefined;
+    // Hidden by auto_hide, the card stays in the page (Home Assistant would detach it otherwise), to show again.
+    this.connectedWhileHidden = config.auto_hide === true;
     this._startRefresh();
+    this._syncAutoHide();
     this._update();
+  }
+
+  // Set by Lovelace while the dashboard is edited (editMode) and in the card editor's preview (preview): a card
+  // hidden by auto_hide shows there, so that it can still be edited.
+  set editMode(value) {
+    this._editMode = !!value;
+    this._syncAutoHide();
+  }
+
+  get editMode() {
+    return this._editMode;
+  }
+
+  set preview(value) {
+    this._preview = !!value;
+    this._syncAutoHide();
+  }
+
+  get preview() {
+    return this._preview;
+  }
+
+  // ---- auto_hide (#38) ---------------------------------------------------
+
+  _autoHideSeconds() {
+    return durationSeconds(this._config.auto_hide_duration, DEFAULT_AUTO_HIDE_SECONDS, 0, 3600);
+  }
+
+  // When the last ring, motion or person ended (ms, -Infinity when none), Infinity while one is still on: a
+  // binary_sensor while it is on (its end is the time the card saw it turn off), a ring the card saw for
+  // ring_duration, an event entity's event for ring_duration after it.
+  _eventEnd(dev) {
+    const r = dev.roles;
+    const now = Date.now();
+    const ring = this._ringSeconds() * 1000;
+    const ends = [this._eventOffAt ?? -Infinity];
+    let on = false;
+    for (const id of [r.doorbell, r.motion, r.person]) {
+      const s = this._s(id);
+      if (!s) continue;
+      if (domainOf(id) === "event") {
+        const at = eventTime(s);
+        // A minute ahead allowed, as for the ringing (the device's clock may run a little fast).
+        if (at !== null && at - now < 60000) ends.push(at + ring);
+      } else if (s.state === "on") on = true;
+    }
+    if (r.doorbell && domainOf(r.doorbell) !== "event" && Number.isFinite(this._captures[0]?.ms)) ends.push(this._captures[0].ms + ring);
+    if (on) this._eventOn = true;
+    else if (this._eventOn) {
+      this._eventOn = false;
+      this._eventOffAt = now;
+      ends.push(now);
+    }
+    return on ? Infinity : Math.max(...ends);
+  }
+
+  // Never hidden while the dashboard is edited, in the card editor's preview or in the card picker.
+  _canAutoHide() {
+    return this._config?.auto_hide === true && !this._editMode && !this._preview && this.getRootNode?.()?.host?.localName !== "hui-card-picker";
+  }
+
+  // auto_hide: the card is hidden at rest, shown on a ring, a motion or a person, and kept shown for
+  // auto_hide_duration after the last one ended (started again by a new one).
+  _syncAutoHide() {
+    clearTimeout(this._autoHideTimer);
+    this._autoHideTimer = null;
+    if (!this._config || !this._hass) return;
+    const { dev } = findDevice(this._hass, this._config);
+    let hide = false;
+    if (dev && this._config.auto_hide === true) {
+      const until = this._eventEnd(dev) + this._autoHideSeconds() * 1000;
+      const left = until - Date.now();
+      hide = left <= 0 && this._canAutoHide();
+      if (left > 0 && Number.isFinite(left)) this._autoHideTimer = setTimeout(() => this._syncAutoHide(), left + 50);
+    }
+    this._setHidden(hide);
+  }
+
+  // Hides the host and tells Lovelace (card-visibility-changed): hui-card reads the `hidden` property and drops the
+  // card's slot in a sections view, so that no empty space is left.
+  _setHidden(hidden) {
+    if (!!this._autoHidden === hidden) return;
+    this._autoHidden = hidden;
+    if (this.style) this.style.display = hidden ? "none" : "";
+    this.hidden = hidden;
+    if (hidden) this._onAutoHidden();
+    this.dispatchEvent(new CustomEvent("card-visibility-changed", { detail: { value: !hidden }, bubbles: true, composed: true }));
+    this._syncCamera();
+  }
+
+  // Gone from the dashboard: back to the defaults, as when the card leaves the page (popup closed, live view and
+  // microphone stopped, sections folded back).
+  _onAutoHidden() {
+    this._toggled = new Map();
+    if (this._popup) this._closePopup();
+    if (this._liveFor) this._setLive(null, false);
+    this._holdEnd();
+    this._stopTalk();
   }
 
   _t(key, vars) {
@@ -757,7 +863,7 @@ export class DoorbellBase extends HTMLElement {
   // Gives each camera <img> the camera's latest picture: loaded aside and swapped once decoded, so that the
   // preview never goes blank between two snapshots. Nothing is loaded while the card is hidden.
   _syncCamera() {
-    const hidden = this._offscreen || (typeof document !== "undefined" && document.hidden);
+    const hidden = this._offscreen || this._autoHidden || (typeof document !== "undefined" && document.hidden);
     // The live stream stops while the card is out of sight (another tab, scrolled away) and starts again after.
     if (this._stream) {
       const slot = this.shadowRoot.querySelector?.("[data-stream]");
@@ -1052,7 +1158,7 @@ export class DoorbellCard extends DoorbellBase {
   }
 
   getCardSize() {
-    return 9;
+    return this._autoHidden ? 0 : 9;
   }
 
   getGridOptions() {
@@ -1236,7 +1342,13 @@ export class DoorbellMiniCard extends DoorbellCard {
     this._zoomed = false;
   }
 
+  _onAutoHidden() {
+    super._onAutoHidden();
+    this._zoomed = false;
+  }
+
   getCardSize() {
+    if (this._autoHidden) return 0;
     return this._zoomed ? super.getCardSize() : 2;
   }
 

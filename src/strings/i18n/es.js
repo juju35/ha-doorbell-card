@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Periodo del historial (horas)",
   opt_ring_duration: "Timbrazo mostrado durante",
   opt_refresh_interval: "Actualización de la imagen",
+  opt_auto_hide: "Ocultar en reposo (se muestra con timbre, movimiento o persona)",
+  opt_auto_hide_duration: "Mostrada tras el último evento durante",
   opt_entities: "Entidades (detectadas automáticamente)",
   opt_camera: "Cámara",
   opt_doorbell: "Timbre (evento o sensor binario)",

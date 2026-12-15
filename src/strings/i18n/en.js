@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "History period (hours)",
   opt_ring_duration: "Ringing shown for",
   opt_refresh_interval: "Snapshot refresh",
+  opt_auto_hide: "Hide at rest (shown on a ring, motion or person)",
+  opt_auto_hide_duration: "Shown after the last event for",
   opt_entities: "Entities (detected automatically)",
   opt_camera: "Camera",
   opt_doorbell: "Doorbell (event or binary sensor)",

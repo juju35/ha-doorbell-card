@@ -1,9 +1,9 @@
 // ---------------------------------------------------------------------------
 // Visual editors (ha-form)
 // ---------------------------------------------------------------------------
-import { DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, OPENER_DOMAINS } from "./constants.js";
+import { DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, OPENER_DOMAINS } from "./constants.js";
 import { LANGUAGES } from "./picture.js";
-import { lang, sameDeps, t } from "./helpers.js";
+import { durationSeconds, lang, sameDeps, t } from "./helpers.js";
 import { listDevices } from "./registry-based-resolution.js";
 import { DoorbellCard } from "./cards.js";
 
@@ -65,8 +65,10 @@ export class DoorbellEditorBase extends HTMLElement {
         { type: "grid", name: "", schema: ["history_count", "history_hours"].map((name) => ({ name, selector: { number: { min: 1, max: name === "history_count" ? 50 : 720, mode: "box" } } })) },
       );
     }
+    // auto_hide_duration only once auto_hide is on.
+    const durations = ["ring_duration", "refresh_interval", ...(this._config.auto_hide === true ? ["auto_hide_duration"] : [])];
     schema.push(
-      { type: "grid", name: "", schema: ["ring_duration", "refresh_interval"].map((name) => ({ name, selector: { number: { min: name === "ring_duration" ? 5 : 0, max: 3600, mode: "box", unit_of_measurement: "s" } } })) },
+      { type: "grid", name: "", schema: durations.map((name) => ({ name, selector: { number: { min: name === "ring_duration" ? 5 : 0, max: 3600, mode: "box", unit_of_measurement: "s" } } })) },
       {
         type: "expandable",
         name: "",
@@ -89,7 +91,7 @@ export class DoorbellEditorBase extends HTMLElement {
   _render() {
     if (!this._hass || !this._config) return;
     const toggles = this.constructor.toggles;
-    const defaults = { ...Object.fromEntries(toggles), image: "auto", color: "auto", illustration_theme: "auto", camera_view: "snapshot", collapsed: DEFAULT_COLLAPSED, history_count: DEFAULT_HISTORY_COUNT, history_hours: DEFAULT_HISTORY_HOURS, ring_duration: DEFAULT_RING_SECONDS, refresh_interval: DEFAULT_REFRESH };
+    const defaults = { ...Object.fromEntries(toggles), image: "auto", color: "auto", illustration_theme: "auto", camera_view: "snapshot", collapsed: DEFAULT_COLLAPSED, history_count: DEFAULT_HISTORY_COUNT, history_hours: DEFAULT_HISTORY_HOURS, ring_duration: DEFAULT_RING_SECONDS, refresh_interval: DEFAULT_REFRESH, auto_hide_duration: DEFAULT_AUTO_HIDE_SECONDS };
     if (!this._form) {
       this._form = document.createElement("ha-form");
       this._form.addEventListener("value-changed", (ev) => {
@@ -97,6 +99,9 @@ export class DoorbellEditorBase extends HTMLElement {
         const config = { ...ev.detail.value };
         if (config.mute_inverted === "true" || config.mute_inverted === "false") config.mute_inverted = config.mute_inverted === "true";
         else delete config.mute_inverted;
+        // A duration written with its unit ("2m") stays so while the field shows the same number of seconds.
+        const own = this._config.auto_hide_duration;
+        if (typeof own === "string" && config.auto_hide_duration === durationSeconds(own, DEFAULT_AUTO_HIDE_SECONDS, 0, 3600)) config.auto_hide_duration = own;
         for (const [k, v] of Object.entries(config)) {
           // Keep the YAML minimal: drop empty values and options left at their default.
           const empty = v === "" || v === undefined || v === null || (Array.isArray(v) && !v.length && k === "messages");
@@ -109,6 +114,8 @@ export class DoorbellEditorBase extends HTMLElement {
       this.appendChild(this._form);
     }
     const data = { ...defaults, ...this._config, mute_inverted: typeof this._config.mute_inverted === "boolean" ? String(this._config.mute_inverted) : "auto" };
+    // The number field shows a duration written with its unit ("2m", "90s") in seconds.
+    if (this._config.auto_hide_duration !== undefined) data.auto_hide_duration = durationSeconds(this._config.auto_hide_duration, DEFAULT_AUTO_HIDE_SECONDS, 0, 3600);
     if (!data.device && !data.camera && !data.doorbell) data.device = DoorbellCard.getStubConfig(this._hass).device;
     this._form.hass = this._hass;
     const h = this._hass;
@@ -152,6 +159,7 @@ export class DoorbellCardEditor extends DoorbellEditorBase {
       ["show_details", true],
       ["show_history", true],
       ["confirm_open", true],
+      ["auto_hide", false],
     ];
   }
 }

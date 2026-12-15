@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Historikens period (timmar)",
   opt_ring_duration: "Ringning visas i",
   opt_refresh_interval: "Uppdatering av bilden",
+  opt_auto_hide: "Dölj i vila (visas vid ringning, rörelse eller person)",
+  opt_auto_hide_duration: "Visas efter den senaste händelsen i",
   opt_entities: "Entiteter (hittas automatiskt)",
   opt_camera: "Kamera",
   opt_doorbell: "Dörrklocka (händelse eller binär sensor)",

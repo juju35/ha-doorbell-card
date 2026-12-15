@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Periode van de geschiedenis (uren)",
   opt_ring_duration: "Aanbellen getoond gedurende",
   opt_refresh_interval: "Verversen van de afbeelding",
+  opt_auto_hide: "Verbergen in rust (getoond bij aanbellen, beweging of persoon)",
+  opt_auto_hide_duration: "Getoond na de laatste gebeurtenis gedurende",
   opt_entities: "Entiteiten (automatisch herkend)",
   opt_camera: "Camera",
   opt_doorbell: "Deurbel (gebeurtenis of binaire sensor)",

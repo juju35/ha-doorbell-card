@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Obdobie histórie (hodiny)",
   opt_ring_duration: "Zazvonenie sa zobrazuje",
   opt_refresh_interval: "Obnovenie obrázka",
+  opt_auto_hide: "Skryť v pokoji (zobrazí sa pri zazvonení, pohybe alebo osobe)",
+  opt_auto_hide_duration: "Zobrazená po poslednej udalosti",
   opt_entities: "Entity (zistené automaticky)",
   opt_camera: "Kamera",
   opt_doorbell: "Zvonček (udalosť alebo binárny senzor)",

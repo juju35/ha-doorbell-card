@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Période de l'historique (heures)",
   opt_ring_duration: "Sonnerie affichée pendant",
   opt_refresh_interval: "Rafraîchissement de l'image",
+  opt_auto_hide: "Masquer au repos (affichée sur sonnerie, mouvement ou personne)",
+  opt_auto_hide_duration: "Affichée après le dernier évènement pendant",
   opt_entities: "Entités (détectées automatiquement)",
   opt_camera: "Caméra",
   opt_doorbell: "Sonnette (événement ou capteur binaire)",

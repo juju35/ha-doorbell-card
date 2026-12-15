@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Perioada istoricului (ore)",
   opt_ring_duration: "Soneria afișată timp de",
   opt_refresh_interval: "Reîmprospătarea imaginii",
+  opt_auto_hide: "Ascunde în repaus (afișat la sonerie, mișcare sau persoană)",
+  opt_auto_hide_duration: "Afișat după ultimul eveniment timp de",
   opt_entities: "Entități (detectate automat)",
   opt_camera: "Cameră",
   opt_doorbell: "Sonerie (eveniment sau senzor binar)",
