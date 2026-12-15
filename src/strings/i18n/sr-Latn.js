@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Period istorije (sati)",
   opt_ring_duration: "Zvonjenje se prikazuje",
   opt_refresh_interval: "Osvežavanje slike",
+  opt_auto_hide: "Sakrij u mirovanju (prikazuje se na zvono, pokret ili osobu)",
+  opt_auto_hide_duration: "Prikazuje se posle poslednjeg događaja",
   opt_entities: "Entiteti (automatski prepoznati)",
   opt_camera: "Kamera",
   opt_doorbell: "Zvono (događaj ili binarni senzor)",

@@ -39,6 +39,8 @@ export const SECONDARY_CAMERA_RE = /(_clear|_snapshots?|_package|_telephoto|_ext
 
 export const DEFAULT_COLLAPSED = ["details"];
 export const DEFAULT_RING_SECONDS = 30;
+// auto_hide (#38): the card stays shown this long after the last ring, motion or person.
+export const DEFAULT_AUTO_HIDE_SECONDS = 60;
 export const DEFAULT_HISTORY_HOURS = 24;
 export const DEFAULT_HISTORY_COUNT = 5;
 export const DEFAULT_REFRESH = 10;

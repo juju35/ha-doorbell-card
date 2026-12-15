@@ -44,6 +44,7 @@ The cards work on top of the integrations you already use — [Ring](https://www
 - Ring history from the recorder (last 24 hours by default), with the snapshots the card took for the rings it saw
 - Quick actions, as smoked-glass buttons: **Open** the door or the gate (a lock is opened — or unlocked —, a relay button pressed, a switch or script turned on), always after a confirmation at the top of the card unless `confirm_open: false`; **Message**, a list of quick messages spoken on a speaker (text-to-speech) or shown on the doorbell's display (UniFi Protect LCD message); **Mute** / **Unmute** the chime or the doorbell's button sound
 - Details: rings today, last motion, lock state and battery (whole percent)
+- Auto-hide (`auto_hide: true`): the card stays hidden at rest and shows itself on a ring, a motion or a person, then stays for `auto_hide_duration` after the last one (wall tablets, main dashboards)
 - Collapsible sections (chevron to the right when folded, down when unfolded), folded back by a click anywhere else on the page
 - Detail button on the mini card (top right): it switches the mini card to the full card's content and back; a click anywhere outside the card brings the compact view back
 - Sections view: the full card takes 12 columns by default and at least 6, the mini card 6; narrow widths get their own layout (see [Screenshots](#screenshots))
@@ -143,6 +144,8 @@ show_actions: true
 show_details: true
 show_history: true
 confirm_open: true
+auto_hide: false
+auto_hide_duration: 60
 camera_view: snapshot
 live_on_tap: true
 refresh_interval: 10
@@ -197,6 +200,8 @@ lock: switch.gate_relay
 | `show_details` | both | `true` | Rings today, last motion, lock and battery |
 | `show_history` | both | `true` | Ring history |
 | `confirm_open` | both | `true` | Ask before opening the door; `false` opens at once |
+| `auto_hide` | both | `false` | Hide the card at rest: it shows on a ring, a motion or a person, and hides again `auto_hide_duration` after the last one ended. It leaves no empty space in a sections view, and stays shown while the dashboard is edited, in the card editor's preview and in the card picker. Hidden, it loads no snapshot, the live stream stops and an open popup closes. See [Auto-hide](#auto-hide) |
+| `auto_hide_duration` | both | `60` | How long the card stays shown after the last ring, motion or person ended (with `auto_hide`): seconds (`90`, `"90s"`) or minutes (`"2m"`), at most an hour; a new event starts it again |
 | `camera_view` | both | `snapshot` | `snapshot` (refreshed every `refresh_interval` seconds) or `live` (the camera's stream, when Home Assistant's camera player is loaded; falls back to the snapshot) |
 | `live_on_tap` | both | `true` | A tap on the snapshot opens the live view, with **Hold to talk** and **Hold to open** (see above); `false`: the camera's more-info dialog, as before. With `camera_view: live` the stream is always shown, with the same two buttons, and a tap opens the dialog |
 | `refresh_interval` | both | `10` | Seconds between two snapshots of the preview (`0`: only when Home Assistant gives a new picture). Nothing is loaded while the card is hidden, and the live stream stops |
@@ -322,6 +327,19 @@ The cards read the entity and device registries Home Assistant gives every dashb
 ### Ringing
 
 A doorbell `event` entity's state is the time of its last event: the card shows **Ringing** for `ring_duration` seconds after it (30 by default). Only rings count: an entity with the standard `ring` event type counts that one only, and button events count their presses, not the releases that follow (Matter, HomeKit). A doorbell `binary_sensor` rings while it is on, and for `ring_duration` seconds after the card saw it turn on (Reolink's visitor sensor stays on a few seconds only). A timestamp that comes back after the entity was unavailable is not a new ring. Motion and person sensors work the same way.
+
+### Auto-hide
+
+With `auto_hide: true` the card is hidden while nothing happens at the door. A ring, a motion or a person shows it — a `binary_sensor` while it is on, a ring the card saw and an `event` entity's event for `ring_duration` seconds, as for the status — and it stays shown for `auto_hide_duration` after the last one ended, so that a sensor that turns off after a few seconds does not hide it before you saw the visitor. A new event while it is shown starts the delay again. No template sensor or timer helper is needed:
+
+```yaml
+type: custom:doorbell-card
+device: Front door
+auto_hide: true
+auto_hide_duration: 2m
+```
+
+The card tells Home Assistant it is hidden (as a card with visibility conditions), so a sections view leaves no gap. It always shows while the dashboard is edited, in the card editor's preview and in the card picker, so that it can still be edited.
 
 ### Ring history and snapshots
 

@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Okres historii (godziny)",
   opt_ring_duration: "Dzwonek wyświetlany przez",
   opt_refresh_interval: "Odświeżanie obrazu",
+  opt_auto_hide: "Ukryj w spoczynku (pokazywana przy dzwonku, ruchu lub osobie)",
+  opt_auto_hide_duration: "Pokazywana po ostatnim zdarzeniu przez",
   opt_entities: "Encje (wykrywane automatycznie)",
   opt_camera: "Kamera",
   opt_doorbell: "Dzwonek (zdarzenie lub czujnik binarny)",

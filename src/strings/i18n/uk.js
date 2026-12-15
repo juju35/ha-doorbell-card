@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Період історії (години)",
   opt_ring_duration: "Дзвінок показується",
   opt_refresh_interval: "Оновлення зображення",
+  opt_auto_hide: "Приховувати у спокої (показується при дзвінку, русі або людині)",
+  opt_auto_hide_duration: "Показується після останньої події",
   opt_entities: "Сутності (визначаються автоматично)",
   opt_camera: "Камера",
   opt_doorbell: "Дзвінок (подія або бінарний датчик)",

@@ -37,10 +37,11 @@ export const load = ({ now } = {}) => {
   const FakeDate = now
     ? class extends RealDate {
         constructor(...a) {
-          super(...(a.length ? a : [now]));
+          super(...(a.length ? a : [FakeDate.now()]));
         }
+        // A function: a clock that moves (node:test's mock timers).
         static now() {
-          return now;
+          return typeof now === "function" ? now() : now;
         }
       }
     : RealDate;

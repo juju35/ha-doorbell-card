@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Periodo della cronologia (ore)",
   opt_ring_duration: "Squillo mostrato per",
   opt_refresh_interval: "Aggiornamento dell'immagine",
+  opt_auto_hide: "Nascondi a riposo (mostrata con squillo, movimento o persona)",
+  opt_auto_hide_duration: "Mostrata dopo l'ultimo evento per",
   opt_entities: "Entità (rilevate automaticamente)",
   opt_camera: "Telecamera",
   opt_doorbell: "Campanello (evento o sensore binario)",

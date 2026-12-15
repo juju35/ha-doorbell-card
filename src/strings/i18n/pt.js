@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Período do histórico (horas)",
   opt_ring_duration: "Toque mostrado durante",
   opt_refresh_interval: "Atualização da imagem",
+  opt_auto_hide: "Ocultar em repouso (mostrado com toque, movimento ou pessoa)",
+  opt_auto_hide_duration: "Mostrado após o último evento durante",
   opt_entities: "Entidades (detetadas automaticamente)",
   opt_camera: "Câmara",
   opt_doorbell: "Campainha (evento ou sensor binário)",

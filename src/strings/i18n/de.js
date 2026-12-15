@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Zeitraum des Verlaufs (Stunden)",
   opt_ring_duration: "Klingeln angezeigt für",
   opt_refresh_interval: "Aktualisierung des Bildes",
+  opt_auto_hide: "In Ruhe ausblenden (bei Klingeln, Bewegung oder Person angezeigt)",
+  opt_auto_hide_duration: "Nach dem letzten Ereignis angezeigt für",
   opt_entities: "Entitäten (automatisch erkannt)",
   opt_camera: "Kamera",
   opt_doorbell: "Türklingel (Ereignis oder Binärsensor)",

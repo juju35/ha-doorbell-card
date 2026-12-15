@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Период на историята (часове)",
   opt_ring_duration: "Позвъняването се показва",
   opt_refresh_interval: "Опресняване на изображението",
+  opt_auto_hide: "Скриване в покой (показва се при звънене, движение или човек)",
+  opt_auto_hide_duration: "Показва се след последното събитие",
   opt_entities: "Обекти (открити автоматично)",
   opt_camera: "Камера",
   opt_doorbell: "Звънец (събитие или двоичен сензор)",

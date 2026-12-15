@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Historikkens periode (timer)",
   opt_ring_duration: "Ringning vist i",
   opt_refresh_interval: "Opdatering af billedet",
+  opt_auto_hide: "Skjul i hvile (vises ved ringning, bevægelse eller person)",
+  opt_auto_hide_duration: "Vises efter den sidste hændelse i",
   opt_entities: "Entiteter (fundet automatisk)",
   opt_camera: "Kamera",
   opt_doorbell: "Dørklokke (hændelse eller binær sensor)",

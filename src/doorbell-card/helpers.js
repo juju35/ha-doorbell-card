@@ -39,6 +39,13 @@ export const clampInt = (v, def, min, max) => {
   return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : def;
 };
 
+// A duration in seconds: a number, or a text with an optional unit ("90", "90s", "2m"); `def` when it is not one.
+export const durationSeconds = (v, def, min, max) => {
+  const m = typeof v === "number" ? [null, String(v), "s"] : /^\s*(\d+(?:\.\d+)?)\s*(s|m)?\s*$/i.exec(String(v ?? ""));
+  if (!m) return def;
+  return clampInt(Number(m[1]) * (String(m[2] || "s").toLowerCase() === "m" ? 60 : 1), def, min, max);
+};
+
 // Percentages are whole numbers.
 export const pct = (v) => `${Math.round(v)} %`;
 

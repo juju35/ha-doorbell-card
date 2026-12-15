@@ -61,6 +61,8 @@ export default {
   opt_history_hours: "Vēstures periods (stundas)",
   opt_ring_duration: "Zvans tiek rādīts",
   opt_refresh_interval: "Attēla atsvaidzināšana",
+  opt_auto_hide: "Paslēpt miera stāvoklī (rāda pie zvana, kustības vai personas)",
+  opt_auto_hide_duration: "Rāda pēc pēdējā notikuma",
   opt_entities: "Entītijas (noteiktas automātiski)",
   opt_camera: "Kamera",
   opt_doorbell: "Durvju zvans (notikums vai binārais sensors)",

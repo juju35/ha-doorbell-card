@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.0 - 2026-12-15
+
+### Features
+- `auto_hide`: the card is hidden at rest and shows itself on a ring, a motion or a person, then stays for `auto_hide_duration` (60 s by default; seconds, `"90s"` or `"2m"`) after the last one ended, started again by a new one. No gap is left in a sections view; the card stays shown while the dashboard is edited, in the editor's preview and in the card picker; hidden, it loads no snapshot, its live stream stops and an open popup closes. Both options are in the visual editor (#38).
+
 ## 1.2.0 - 2026-12-12
 
 ### Features
