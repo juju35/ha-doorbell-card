@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.3.1 - 2026-12-16
+
+### Fixes
+- Accept `auto_hide_cooldown` and `cooldown` as aliases for `auto_hide_duration`. The duration setting still takes precedence, followed by `auto_hide_cooldown` (#40).
+
 ## 1.3.0 - 2026-12-15
 
 ### Features
