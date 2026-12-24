@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.4.0 - 2026-12-24
+
+### Features
+
+- The header puts the doorbell first: nearly the height of the banner, in front of a quiet house. It was a small one next to
+  the front door.
+- While it rings, sound waves leave the doorbell in an orange light; a motion or a person shows the visitor in the field of
+  the camera, framed once a person is recognised.
+
+### Fixes
+
+- The picture fades where the text begins, so that a long title or status stays readable over it.
+
 ## 1.3.1 - 2026-12-16
 
 ### Fixes

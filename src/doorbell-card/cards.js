@@ -1,19 +1,20 @@
 // ---------------------------------------------------------------------------
 // Cards
 // ---------------------------------------------------------------------------
+import { porchScene } from "./scene-porch.js";
+import { bannerScene, fitScene, markAt } from "./scene-banner.js";
 import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, SOUND_RE } from "./constants.js";
 import { BRAND_FINISH, DATA_IMGS, FINISHES, imgTag, pictureUri } from "./picture.js";
 import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, durationSeconds, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
 import { findDevice, resolve, roleKey } from "./registry-based-resolution.js";
-import { BANNER_STYLE, BASE_STYLE, DIALOG_STYLE, FOCUS_SELECTOR, FULL_STYLE, MINI_STYLE, doorbellScene, focusKey, isNight, isOutside, textWidth, watchOutside } from "./styles.js";
+import { BANNER_STYLE, BASE_STYLE, DIALOG_STYLE, FOCUS_SELECTOR, FULL_STYLE, MINI_STYLE, focusKey, isNight, isOutside, textWidth, watchOutside } from "./styles.js";
 
-export let _dbUid = 0;
+export const _dbUid = 0;
 
 export class DoorbellBase extends HTMLElement {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
-    this._uid = ++_dbUid;
     this._html = "";
     this._captures = [];
     this._stamp = 0;
@@ -517,12 +518,13 @@ export class DoorbellBase extends HTMLElement {
       if (sub && sub.scrollWidth > sub.clientWidth) sub.title = sub.textContent.trim();
       const banner = t.closest(".db-banner");
       const box = banner?.getBoundingClientRect();
-      const floor = box && box.bottom - 10; // the 10 px strip (.db-banner::after)
+      const floor = box && box.bottom - 10; // the 10 px strip
       const r = t.getBoundingClientRect();
       const out = box && (r.top < box.top - 0.5 || r.bottom > floor + 0.5);
       const room = avail;
       if (out || widths.some((w) => w > room + 0.01)) t.classList.add("pill-dot");
     }
+    fitScene(this.shadowRoot, ".db-text :is(.name, .sub, .chip)", 0.4);
   }
 
   _update() {
@@ -617,18 +619,19 @@ export class DoorbellBase extends HTMLElement {
         </div>`;
   }
 
-  // The front of the house, the doorbell big beside the door (the card's own picture, animated by the state), the
+  // The front of the house, the doorbell large in front of it (the card's own picture, animated by the state), the
   // title on the wall at the left. Night: the dark theme, or forced by `illustration_theme`.
   _banner(dev, status, sub) {
     const night = isNight(this._hass, this._config);
     const src = this._pictureSrc(dev, status);
     const target = dev.roles.doorbell || dev.roles.camera || "";
     const device = src
-      ? `<div class="db-device clickable" role="button" tabindex="0" data-entity="${esc(target)}" aria-label="${esc(this._config.title || dev.name)}">${imgTag(src, 'alt=""')}</div>`
+      ? `<div class="db-device clickable${this._config.image && this._config.image !== "auto" ? " own" : ""}" style="${markAt(334, 39)}" role="button" tabindex="0" data-entity="${esc(target)}" aria-label="${esc(this._config.title || dev.name)}">${imgTag(src, 'alt=""')}</div>`
       : "";
+    const look = { state: ["ringing", "motion", "person"].includes(status.key) ? status.key : "", device: !!src };
     return `
       <div class="db-banner${night ? " night" : ""}${status.key === "ringing" ? " ring" : ""}">
-        <div class="db-scene">${doorbellScene(this._uid, night)}${device}</div>
+        ${bannerScene({ night, state: look, draw: (k) => porchScene(k, look), marks: device })}
         <div class="db-text">${this._headIcon(status)}${this._titles(dev, status, sub)}</div>
         ${this._zoomButton()}
       </div>`;

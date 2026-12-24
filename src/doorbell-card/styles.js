@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
+import { SCENE_STYLES } from "./scene-banner.js";
 
 export const BASE_STYLE = `
   :host { --db-accent: #ef6c00; --db-ok: var(--success-color, #43a047); --db-warn: var(--warning-color, #ffa600);
@@ -247,61 +248,24 @@ export const isNight = (hass, config) => {
   return !!hass?.themes?.darkMode;
 };
 
-// The scene, without the doorbell (an <img> laid over it, see _banner). `uid` keeps each card's ids apart.
-export const doorbellScene = (uid, night) => {
-  const n = (day, dark) => (night ? dark : day);
-  const leaf = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
-  return `<svg class="db-scene-svg" viewBox="16 0 214 80" preserveAspectRatio="xMaxYMax meet" aria-hidden="true" focusable="false">
-    <defs><radialGradient id="db-halo-${uid}"><stop offset="0" stop-color="#ffcf6e" stop-opacity=".75"/><stop offset="1" stop-color="#ffcf6e" stop-opacity="0"/></radialGradient></defs>
-    <g class="db-lantern">
-      ${night ? `<circle class="db-halo" cx="30" cy="24" r="22" fill="url(#db-halo-${uid})"/>` : ""}
-      <rect x="28.6" y="5" width="2.8" height="9" fill="#2a3038"/>
-      <path d="M23.5 14h13l-2.4 3.4H25.9z" fill="#2a3038"/>
-      <rect x="25" y="17" width="10" height="14" rx="1.6" fill="#2a3038"/>
-      <rect class="db-lamp" x="26.6" y="18.6" width="6.8" height="10.8" rx="1" fill="${n("#f3e6d3", "#ffcf6e")}"/>
-      <path d="M30 18.6v10.8" stroke="#2a3038" stroke-width=".8"/>
-      <rect x="26" y="31" width="8" height="2" rx=".6" fill="#2a3038"/>
-    </g>
-    <rect x="110" y="0" width="70" height="80" fill="${n("#f6f2ea", "#2a2a33")}"/>
-    <rect x="116" y="0" width="58" height="80" fill="${n("#2f5f8a", "#1f3a5a")}"/>
-    <rect x="123" y="5" width="44" height="22" rx="2" fill="${n("#bfe0f7", "#ffcf6e")}" opacity="${n(1, 0.85)}"/>
-    <path d="M145 5v22M123 16h44" stroke="${n("#2f5f8a", "#1f3a5a")}" stroke-width="1.6"/>
-    <rect x="123" y="35" width="44" height="17" rx="1.5" fill="none" stroke="#000" stroke-opacity=".2"/>
-    <rect x="123" y="56" width="44" height="17" rx="1.5" fill="none" stroke="#000" stroke-opacity=".2"/>
-    <rect x="119" y="40" width="3" height="11" rx="1.5" fill="#d4b26a"/><rect x="119" y="42" width="8" height="2.4" rx="1.2" fill="#d4b26a"/>
-    <rect x="104" y="76.5" width="82" height="3.5" fill="${n("#b4b2a9", "#4a4a55")}"/>
-    <rect x="40" y="10" width="17" height="13" rx="2" fill="${n("#fff", "#55617a")}" stroke="#9aa3ae" stroke-width=".6"/>
-    <text x="48.5" y="19.6" text-anchor="middle" font-size="8.5" font-weight="700" font-family="sans-serif" fill="${n("#2f5f8a", "#dfe7f2")}">12</text>
-    <g class="db-plant">
-      ${leaf("M212 64C204 60 197 52 198 44c7 2 12 10 14 20z", n("#4a9a33", "#33593e"))}
-      ${leaf("M212 64c8-4 15-12 14-20-7 2-12 10-14 20z", n("#4a9a33", "#33593e"))}
-      ${leaf("M212 64c-5-8-6-20 0-28 6 8 5 20 0 28z", n("#5aa83d", "#3e6a4a"))}
-      ${leaf("M212 64c-9-1-16-6-18-12 7-1 14 4 18 12zM212 64c9-1 16-6 18-12-7-1-14 4-18 12z", n("#6cbb4c", "#467653"))}
-      <rect x="199" y="62" width="26" height="4" rx="1" fill="#a94f2e"/>
-      <path d="M200.5 66h23l-2.4 14h-18.2z" fill="#c0603a"/>
-    </g>
-  </svg>`;
-};
-
 export const BANNER_STYLE = `
-  /* The banner: the house's wall (siding, roof edge at the top), the scene at the right, a 10 px concrete strip. */
-  .db-banner { --db-sw: min(214px, 44cqw); position: relative; overflow: hidden; height: 90px; color: #2d2620;
-               background: repeating-linear-gradient(180deg, transparent 0 7px, #dccab2 7px 8px) 0 4px / 100% 100%, #e9dccb; }
-  .db-banner.night { color: #fff; background: repeating-linear-gradient(180deg, transparent 0 7px, #3c3844 7px 8px) 0 4px / 100% 100%, #33303a; }
-  .db-banner::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 5px; background: #a0503a; }
-  .db-banner.night::before { background: #3a2a2a; }
-  .db-banner::after { content: ""; position: absolute; left: 0; right: 0; bottom: 0; height: 10px; background: #9aa1a9; box-shadow: inset 0 2px 0 #b5bbc2; }
-  .db-banner.night::after { background: #2c323b; box-shadow: inset 0 2px 0 #3a414b; }
-  .db-scene { position: absolute; right: 0; bottom: 10px; width: var(--db-sw); aspect-ratio: 214 / 80; }
-  .db-scene-svg { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
-  /* The doorbell at x 44, y 5, 44 × 70 of the 214 × 80 scene. */
-  .db-device { position: absolute; left: 20.56%; top: 6.25%; width: 20.56%; height: 87.5%; display: flex; }
-  .db-device img { width: 100%; height: 100%; object-fit: contain; object-position: 50% 100%; filter: drop-shadow(0 2px 3px rgba(0,0,0,.22)); }
+  /* The banner: the front of the house over its width, the doorbell large at the right. */
+  .db-banner { --db-sw: 184px; position: relative; overflow: hidden; height: 90px; color: #2d2620; background: #fbdcae; }
+  .db-banner.night { color: #fff; background: #3a3027; }${SCENE_STYLES}
+  /* The doorbell, 78 px high in the picture; a picture of your own fits in the same place. */
+  .db-banner .db-device { width: 62px; height: 100px; display: flex; pointer-events: auto; }
+  .db-banner .db-device.own { width: 92px; height: 76px; }
+  .db-device img { width: 100%; height: 100%; object-fit: contain; filter: drop-shadow(0 2px 3px rgba(0,0,0,.22)); }
   .db-banner.night .db-device img { filter: drop-shadow(0 0 6px rgba(255,207,110,.25)) drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
-  /* While it rings, the porch lantern blinks in the accent color. */
+  /* While it rings, the porch lantern blinks and sound waves leave the doorbell. */
   .db-banner.ring .db-lamp { animation: db-lamp 1s ease-in-out infinite; }
-  @keyframes db-lamp { 50% { fill: #ffb74d; } }
-  .db-text { position: absolute; left: 12px; top: 5px; bottom: 10px; right: calc(var(--db-sw) + 4px); display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .db-wave { animation: db-wave 1.5s ease-out infinite; } .db-wave.w1 { animation-delay: .25s; }
+  .db-ghost { opacity: .5; }
+  .db-frame { transform-box: fill-box; transform-origin: center; animation: db-frame 1.5s ease-in-out infinite; }
+  @keyframes db-lamp { 50% { opacity: .35; } }
+  @keyframes db-wave { 0%, 100% { opacity: .25; } 40% { opacity: 1; } }
+  @keyframes db-frame { 0%, 100% { transform: scale(1.08); opacity: .5; } 50% { transform: scale(1); opacity: 1; } }
+  .db-text { position: absolute; left: 12px; top: 5px; bottom: 10px; right: calc(var(--db-sw) * var(--sk, 1) + 4px); display: flex; align-items: center; gap: 10px; min-width: 0; }
   .db-text .titles { min-height: 0; gap: 2px; }
   .db-text .name { font-weight: 600; }
   .db-text .sub { color: #6b5a48; }
@@ -319,8 +283,10 @@ export const BANNER_STYLE = `
   .db-banner .zoom:hover { background: rgba(255,255,255,.75); }
   .db-banner.night .zoom:hover { background: rgba(255,255,255,.22); }
   /* Narrow card: no room for the scene beside the text, the wall alone stays. */
-  @container (max-width: 300px) { .db-scene { display: none; } .db-text { right: 36px; } }
-  @media (prefers-reduced-motion: reduce) { .db-banner .db-lamp { animation: none; } }
+  @container (max-width: 420px) { .db-banner { --sk: .84; } }
+  @container (max-width: 360px) { .db-banner { --sk: .7; } }
+  @container (max-width: 300px) { .scene { display: none; } .db-text { right: 36px; } }
+  @media (prefers-reduced-motion: reduce) { .db-banner .scene * { animation: none !important; } }
 `;
 
 // Element names of Home Assistant dialogs (the more-info opened from the card, among others).
