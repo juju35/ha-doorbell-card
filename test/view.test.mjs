@@ -430,3 +430,25 @@ test("Frigate: a browser that refuses the sound plays without it, and the button
   assert.deepEqual([await sound(), await page.evaluate(() => plays)], [[true, "Turn the sound on"], [false, true]]);
   await page.close();
 });
+
+test("Live once the stream shows; Connecting before its first frame and when it drops (juju35/ha-camera#127)", { skip }, async () => {
+  const page = await open();
+  await live(page);
+  const label = async () => {
+    await page.clock.runFor(50);
+    return page.evaluate(() => $(".cam .badge").textContent);
+  };
+  assert.equal(await label(), "Connecting…");
+  await page.evaluate(() => {
+    window.video = player().querySelector("video");
+    Object.defineProperty(video, "readyState", { value: 4 });
+    player().dispatchEvent(new Event("load", { bubbles: true, composed: true }));
+  });
+  assert.equal(await label(), "Live");
+  await page.evaluate(() => video.dispatchEvent(new Event("emptied")));
+  assert.equal(await label(), "Connecting…");
+  await page.evaluate(() => video.dispatchEvent(new Event("playing")));
+  assert.equal(await label(), "Live");
+  assert.equal(await page.evaluate(() => sessions.join()), RTC, "the same session");
+  await page.close();
+});

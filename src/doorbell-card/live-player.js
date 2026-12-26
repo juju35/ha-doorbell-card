@@ -302,6 +302,7 @@ export class DbCameraStream extends HTMLElement {
     if (player) {
       this._dress(player);
       this.append(player);
+      this.dispatchEvent(new Event("player-changed"));
     }
     this.dispatchEvent(new Event("db-player"));
   }

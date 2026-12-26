@@ -31,6 +31,7 @@ export default {
   hold_open: "Tartsa nyomva a nyitáshoz",
   back_snapshot: "Vissza a pillanatképhez",
   live: "Élő",
+  connecting: "Csatlakozás…",
   camera_unavailable: "A kamera nem érhető el",
   zoom_in: "Részletek megjelenítése",
   zoom_out: "Kevesebb megjelenítése",

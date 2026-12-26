@@ -31,6 +31,7 @@ export default {
   hold_open: "Podržte pro otevření",
   back_snapshot: "Zpět na snímek",
   live: "Živě",
+  connecting: "Připojování…",
   camera_unavailable: "Kamera není dostupná",
   zoom_in: "Zobrazit podrobnosti",
   zoom_out: "Zobrazit méně",

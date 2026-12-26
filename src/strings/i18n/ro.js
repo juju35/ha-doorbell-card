@@ -31,6 +31,7 @@ export default {
   hold_open: "Ține apăsat pentru a deschide",
   back_snapshot: "Înapoi la instantaneu",
   live: "În direct",
+  connecting: "Se conectează…",
   camera_unavailable: "Cameră indisponibilă",
   zoom_in: "Afișează detaliile",
   zoom_out: "Afișează mai puțin",

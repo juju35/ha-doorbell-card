@@ -31,6 +31,7 @@ export default {
   hold_open: "Drži za otvaranje",
   back_snapshot: "Nazad na snimak",
   live: "Uživo",
+  connecting: "Povezivanje…",
   camera_unavailable: "Kamera nije dostupna",
   zoom_in: "Prikaži detalje",
   zoom_out: "Prikaži manje",

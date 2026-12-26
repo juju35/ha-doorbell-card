@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.5.1 - 2026-12-26
+
+### Fixes
+- **Live** is said once the stream plays: *Connecting…* before its first frame, and whenever it drops (juju35/ha-camera#127).
+
 ## 1.5.0 - 2026-12-26
 
 ### Features

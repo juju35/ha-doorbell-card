@@ -31,6 +31,7 @@ export default {
   hold_open: "Halten zum Öffnen",
   back_snapshot: "Zurück zum Standbild",
   live: "Live",
+  connecting: "Verbindung…",
   camera_unavailable: "Kamera nicht verfügbar",
   zoom_in: "Details anzeigen",
   zoom_out: "Weniger anzeigen",

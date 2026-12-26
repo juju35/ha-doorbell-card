@@ -31,6 +31,7 @@ export default {
   hold_open: "Hold for at åbne",
   back_snapshot: "Tilbage til stillbilledet",
   live: "Live",
+  connecting: "Forbinder…",
   camera_unavailable: "Kamera utilgængeligt",
   zoom_in: "Vis detaljer",
   zoom_out: "Vis mindre",

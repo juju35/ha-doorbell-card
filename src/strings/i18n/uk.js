@@ -31,6 +31,7 @@ export default {
   hold_open: "Утримуйте, щоб відчинити",
   back_snapshot: "Назад до знімка",
   live: "Наживо",
+  connecting: "Підключення…",
   camera_unavailable: "Камера недоступна",
   zoom_in: "Показати подробиці",
   zoom_out: "Показати менше",

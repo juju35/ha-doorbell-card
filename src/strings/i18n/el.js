@@ -31,6 +31,7 @@ export default {
   hold_open: "Κρατήστε για άνοιγμα",
   back_snapshot: "Πίσω στο στιγμιότυπο",
   live: "Ζωντανά",
+  connecting: "Σύνδεση…",
   camera_unavailable: "Η κάμερα δεν είναι διαθέσιμη",
   zoom_in: "Εμφάνιση λεπτομερειών",
   zoom_out: "Εμφάνιση λιγότερων",
