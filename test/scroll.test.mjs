@@ -1,4 +1,4 @@
-// The page does not move when a card is drawn again (skipped without Chromium): scrolled to its end, it stays
+// The page does not move when a card is drawn again (skipped without Chromium, but not in CI): scrolled to its end, it stays
 // there, although <ha-card> renders its slot after the card's own layout reads, and the focused button keeps the focus.
 // Without the browser's scroll anchoring, which hides the jump in Chromium.
 import assert from "node:assert/strict";
@@ -11,7 +11,10 @@ let chromium;
 try {
   ({ chromium } = await import("playwright"));
 } catch {}
-const browser = await chromium?.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}).catch(() => null);
+const browser = await chromium?.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}).catch((err) => {
+  if (process.env.CI) throw err;
+  return null;
+});
 test.after(() => browser?.close());
 
 // <ha-card> like Home Assistant's (Lit): its slot comes a moment after it enters the page.
