@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.4.1 - 2026-12-26
+
+### Fixes
+
+- **The live stream no longer starts again** each time the card changes. It did on a motion, a ring, and every minute with *5 minutes ago*: eight connections in five minutes. The card is now drawn again around its video.
+- **One session per camera**, as on ha-camera: the live view plays WebRTC alone, or HLS alone when WebRTC brings no picture, and tries WebRTC again behind it later. Home Assistant's player opened both side by side, which doorbells that allow few connections do not stand. **Hold to talk** works as before, and shows only while the player can take the microphone.
+- A quick scroll away and back keeps the live view: it stops after 3 seconds out of sight.
+- `camera_view: live` plays even when no other card of the page has loaded Home Assistant's player.
+- A slow camera is asked for one snapshot at a time, instead of a new one every `refresh_interval` seconds that dropped the one on its way.
+
 ## 1.4.0 - 2026-12-24
 
 ### Features

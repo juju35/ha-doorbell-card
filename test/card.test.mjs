@@ -607,8 +607,8 @@ test("live view (#35): hold to talk uses Home Assistant's microphone when the ca
   click(card, { action: "live" });
   await tick();
   const cam = card._liveFor;
-  card._stream = new (lib2.window.customElements.get("ha-camera-stream"))();
   await card._checkTalk(cam);
+  card._stream = new (lib2.window.customElements.get("ha-camera-stream"))();
   assert.match(html(card), /class="glass hold talk" data-action="talk"/);
   press(card, holdEl("talk"));
   assert.equal(toggles.length, 1);

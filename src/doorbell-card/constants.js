@@ -54,6 +54,10 @@ export const CONFIRM_GUARD_MS = 400;
 export const OPENING_MS = 4000;
 // The live view opened by a tap on the snapshot (#35) goes back to the snapshot after this long.
 export const LIVE_MAX_MS = 5 * 60 * 1000;
+// The live view stops this long after the card left the screen: a scroll back does not start it again.
+export const LIVE_LEAVE_MS = 3000;
+// A picture that takes longer than this is given up, and the next one asked for.
+export const PICTURE_MAX_MS = 30000;
 // "Hold to open": held this long before the door opens (a ring fills meanwhile), instead of the confirmation.
 export const HOLD_OPEN_MS = 1000;
 export const OPENER_DOMAINS = ["lock", "button", "switch", "script", "input_button"];

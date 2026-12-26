@@ -114,6 +114,7 @@ export const FULL_STYLE = `
          background: color-mix(in srgb, var(--primary-text-color) 8%, transparent); }
   .cam img, .cam .stream > * { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; display: block; }
   .cam .stream { position: absolute; inset: 0; }
+  .cam db-camera-stream > * { display: block; width: 100%; height: 100%; --video-max-height: 100%; }
   .cam .none { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
                font-size: 12px; color: var(--secondary-text-color); }
   .cam .none .icon { width: 28px; height: 28px; opacity: .6; }

@@ -3,9 +3,10 @@
 // ---------------------------------------------------------------------------
 import { porchScene } from "./scene-porch.js";
 import { bannerScene, fitScene, markAt } from "./scene-banner.js";
-import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, SOUND_RE } from "./constants.js";
+import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_LEAVE_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, PICTURE_MAX_MS, SOUND_RE } from "./constants.js";
 import { BRAND_FINISH, DATA_IMGS, FINISHES, imgTag, pictureUri } from "./picture.js";
 import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, durationSeconds, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
+import { dbFillAround } from "./live-player.js";
 import { findDevice, resolve, roleKey } from "./registry-based-resolution.js";
 import { BANNER_STYLE, BASE_STYLE, DIALOG_STYLE, FOCUS_SELECTOR, FULL_STYLE, MINI_STYLE, focusKey, isNight, isOutside, textWidth, watchOutside } from "./styles.js";
 
@@ -144,8 +145,16 @@ export class DoorbellBase extends HTMLElement {
     document.addEventListener("visibilitychange", this._onVisibility);
     if (typeof IntersectionObserver === "function") {
       this._observer ??= new IntersectionObserver((entries) => {
-        this._offscreen = !entries.at(-1).isIntersecting;
-        this._syncCamera();
+        const out = !entries.at(-1).isIntersecting;
+        clearTimeout(this._leaveTimer);
+        // Out of sight, nobody holds the button any more; the stream waits a little for the card to come back.
+        if (out) this._holdEnd();
+        const set = () => {
+          this._offscreen = out;
+          this._syncCamera();
+        };
+        if (out && this._stream) this._leaveTimer = setTimeout(set, LIVE_LEAVE_MS);
+        else set();
       });
       this._observer.observe(this);
     }
@@ -191,8 +200,9 @@ export class DoorbellBase extends HTMLElement {
     this._holdEnd();
     this._stopTalk();
     clearTimeout(this._liveTimer);
+    clearTimeout(this._leaveTimer);
     this._liveFor = null;
-    this._stream?.remove();
+    this._dropStream();
   }
 
   setConfig(config) {
@@ -541,7 +551,8 @@ export class DoorbellBase extends HTMLElement {
     if (html !== this._html) {
       const kept = this._popup || this._byPointer ? null : this._focusedSpot();
       this._html = html;
-      this.shadowRoot.innerHTML = html;
+      // The live stream stays in the page while the rest is drawn again around it.
+      if (!(this._stream?.parentNode && dbFillAround(this.shadowRoot, html, this._stream))) this.shadowRoot.innerHTML = html;
       this._fitPill();
       this._placeImages();
       this._placeCamera();
@@ -691,7 +702,17 @@ export class DoorbellBase extends HTMLElement {
   }
 
   _liveView(dev) {
-    if (!dev.roles.camera || !customElements.get("ha-camera-stream")) return false;
+    if (!dev.roles.camera) return false;
+    if (!customElements.get("ha-camera-stream")) {
+      // Always live, and no other card loaded Home Assistant's player yet: the snapshot until it is there.
+      if (this._config.camera_view === "live")
+        this._loadPlayer ??= this._ensurePlayer(dev.roles.camera).then((ok) => {
+          if (!ok) return;
+          this._lastDeps = null;
+          this._update();
+        });
+      return false;
+    }
     return this._config.camera_view === "live" || this._liveFor === dev.roles.camera;
   }
 
@@ -736,7 +757,8 @@ export class DoorbellBase extends HTMLElement {
     if (this._talkFor === id) return;
     this._talkFor = id;
     this._talkOk = false;
-    const Player = customElements.get("ha-camera-stream");
+    // The player that plays WebRTC alone, else Home Assistant's whole one.
+    const Player = customElements.get("ha-web-rtc-player") || customElements.get("ha-camera-stream");
     if (typeof Player?.prototype?.toggleMicrophone !== "function" || !window.isSecureContext) return;
     let cap = null;
     try {
@@ -810,7 +832,7 @@ export class DoorbellBase extends HTMLElement {
   _liveControls(dev) {
     const out = [];
     const id = dev.roles.camera;
-    if (this._talkOk && this._talkFor === id) {
+    if (this._talkOk && this._talkFor === id && this._stream?.canTalk !== false) {
       const on = this._mic?.microphoneState === "on";
       out.push(`<button class="glass hold talk${on ? " on" : ""}" data-action="talk" aria-pressed="${on}">${svgIcon(ICONS.microphone)}<span>${esc(this._t("hold_talk"))}</span></button>`);
     }
@@ -839,31 +861,47 @@ export class DoorbellBase extends HTMLElement {
         this._camNodes.set(key, old);
       } else this._camNodes.set(key, img);
     }
-    for (const slot of this.shadowRoot.querySelectorAll?.("[data-stream]") || []) {
-      const id = slot.dataset.stream;
-      if (!this._stream) {
-        this._stream = document.createElement("ha-camera-stream");
-        // Home Assistant's player tells the microphone's state (off, connecting, on, denied): the button follows it,
-        // and a microphone left on without a hold (a late permission) is turned off.
-        this._stream.addEventListener("microphone-changed", (ev) => {
-          const src = ev.composedPath()[0];
-          if (typeof src?.toggleMicrophone !== "function") return;
-          this._mic = src;
-          if (this._hold?.kind !== "talk" && this._micOn()) this._stopTalk();
-          const on = src.microphoneState === "on";
-          const btn = this.shadowRoot.querySelector('[data-action="talk"]');
-          btn?.classList.toggle("on", on);
-          btn?.setAttribute("aria-pressed", String(on));
-        });
-      }
-      // Opened by a tap, the live view has its sound (to hear the visitor); always live, it stays muted.
-      this._stream.muted = this._liveFor !== id;
-      this._stream.controls = false;
-      this._stream.allowExoPlayer = true;
-      this._stream.hass = this._hass;
-      this._stream.stateObj = this._s(id);
-      this._checkTalk(id);
+  }
+
+  // The live player in its place, with the latest state of the camera; a new one after it was dropped.
+  _syncStream(slot) {
+    const id = slot.dataset.stream;
+    if (!this._stream) {
+      this._stream = document.createElement("db-camera-stream");
+      // Home Assistant's player tells the microphone's state (off, connecting, on, denied): the button follows it,
+      // and a microphone left on without a hold (a late permission) is turned off.
+      this._stream.addEventListener("microphone-changed", (ev) => {
+        const src = ev.composedPath()[0];
+        if (typeof src?.toggleMicrophone !== "function") return;
+        this._mic = src;
+        if (this._hold?.kind !== "talk" && this._micOn()) this._stopTalk();
+        const on = src.microphoneState === "on";
+        const btn = this.shadowRoot.querySelector('[data-action="talk"]');
+        btn?.classList.toggle("on", on);
+        btn?.setAttribute("aria-pressed", String(on));
+      });
+      // WebRTC or HLS: the talk button comes and goes with the player that can take the microphone.
+      this._stream.addEventListener("db-player", () => {
+        this._lastDeps = null;
+        clearTimeout(this._playerTimer);
+        this._playerTimer = setTimeout(() => this._update(), 0);
+      });
     }
+    // Opened by a tap, the live view has its sound (to hear the visitor); always live, it stays muted.
+    this._stream.muted = this._liveFor !== id;
+    this._stream.fitMode = "cover";
+    this._stream.hass = this._hass;
+    this._stream.stateObj = this._s(id);
+    if (this._stream.parentNode !== slot) slot.appendChild(this._stream);
+    this._checkTalk(id);
+  }
+
+  _dropStream() {
+    if (!this._stream) return;
+    this._holdEnd();
+    this._stopTalk();
+    this._stream.remove();
+    this._stream = this._mic = null;
   }
 
   // Gives each camera <img> the camera's latest picture: loaded aside and swapped once decoded, so that the
@@ -871,15 +909,9 @@ export class DoorbellBase extends HTMLElement {
   _syncCamera() {
     const hidden = this._offscreen || this._autoHidden || (typeof document !== "undefined" && document.hidden);
     // The live stream stops while the card is out of sight (another tab, scrolled away) and starts again after.
-    if (this._stream) {
-      const slot = this.shadowRoot.querySelector?.("[data-stream]");
-      if (hidden || !slot) {
-        this._holdEnd();
-        this._stopTalk();
-        this._stream.remove();
-      }
-      else if (this._stream.parentNode !== slot) slot.appendChild(this._stream);
-    }
+    const slot = this.shadowRoot.querySelector?.("[data-stream]");
+    if (hidden || !slot || !this.isConnected) this._dropStream();
+    else this._syncStream(slot);
     if (hidden) return;
     for (const [key, img] of this._camNodes || []) {
       const id = key.split("|")[0];
@@ -891,15 +923,20 @@ export class DoorbellBase extends HTMLElement {
         img.setAttribute("src", url);
         continue;
       }
-      if (this._camNext?.getAttribute("src") === url) continue;
+      // One picture at a time: a camera slower than refresh_interval would pile up requests, each one dropped by the next.
+      if (this._camNext?.for === id && Date.now() - this._camNext.at < PICTURE_MAX_MS) continue;
       const next = new Image();
       next.src = url;
-      this._camNext = next;
+      const asked = { for: id, at: Date.now() };
+      this._camNext = asked;
+      const done = (ok) => {
+        if (this._camNext !== asked) return;
+        this._camNext = null;
+        if (ok) img.setAttribute("src", url);
+      };
       next.decode().then(
-        () => {
-          if (this._camNext === next) img.setAttribute("src", url);
-        },
-        () => {},
+        () => done(true),
+        () => done(false),
       );
     }
   }

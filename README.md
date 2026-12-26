@@ -202,9 +202,9 @@ lock: switch.gate_relay
 | `confirm_open` | both | `true` | Ask before opening the door; `false` opens at once |
 | `auto_hide` | both | `false` | Hide the card at rest: it shows on a ring, a motion or a person, and hides again `auto_hide_duration` after the last one ended. It leaves no empty space in a sections view, and stays shown while the dashboard is edited, in the card editor's preview and in the card picker. Hidden, it loads no snapshot, the live stream stops and an open popup closes. See [Auto-hide](#auto-hide) |
 | `auto_hide_duration` | both | `60` | How long the card stays shown after the last ring, motion or person ended (with `auto_hide`): seconds (`90`, `"90s"`) or minutes (`"2m"`), at most an hour; a new event starts it again |
-| `camera_view` | both | `snapshot` | `snapshot` (refreshed every `refresh_interval` seconds) or `live` (the camera's stream, when Home Assistant's camera player is loaded; falls back to the snapshot) |
+| `camera_view` | both | `snapshot` | `snapshot` (refreshed every `refresh_interval` seconds) or `live` (the camera's stream: WebRTC alone, else HLS alone, one session per camera) |
 | `live_on_tap` | both | `true` | A tap on the snapshot opens the live view, with **Hold to talk** and **Hold to open** (see above); `false`: the camera's more-info dialog, as before. With `camera_view: live` the stream is always shown, with the same two buttons, and a tap opens the dialog |
-| `refresh_interval` | both | `10` | Seconds between two snapshots of the preview (`0`: only when Home Assistant gives a new picture). Nothing is loaded while the card is hidden, and the live stream stops |
+| `refresh_interval` | both | `10` | Seconds between two snapshots of the preview (`0`: only when Home Assistant gives a new picture). A slow camera is asked for one at a time. Nothing is loaded while the card is hidden, and the live stream stops (3 seconds after the card left the screen) |
 | `ring_duration` | both | `30` | Seconds a ring is shown as **Ringing** after a doorbell `event`, or after a doorbell `binary_sensor` turned on (and while it stays on); also used for motion and person events |
 | `history_hours` | both | `24` | Period of the ring history, in hours |
 | `history_count` | both | `5` | Rings listed in the history |

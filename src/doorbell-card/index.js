@@ -10,6 +10,7 @@ import "./scene-kit.js";
 import "./scene-porch.js";
 import "./scene-banner.js";
 import "./styles.js";
+import "./live-player.js";
 import "./cards.js";
 import "./visual-editors.js";
 import "./register.js";
