@@ -54,6 +54,12 @@ export const CONFIRM_GUARD_MS = 400;
 export const OPENING_MS = 4000;
 // The live view opened by a tap on the snapshot (#35) goes back to the snapshot after this long.
 export const LIVE_MAX_MS = 5 * 60 * 1000;
+// Seconds without a touch, a mouse move or a key before the buttons over the live picture fade out.
+export const DEFAULT_OVERLAY_SECONDS = 5;
+// The live view stops this long after the card left the screen: a scroll back does not start it again.
+export const LIVE_LEAVE_MS = 3000;
+// A picture that takes longer than this is given up, and the next one asked for.
+export const PICTURE_MAX_MS = 30000;
 // "Hold to open": held this long before the door opens (a ring fills meanwhile), instead of the confirmation.
 export const HOLD_OPEN_MS = 1000;
 export const OPENER_DOMAINS = ["lock", "button", "switch", "script", "input_button"];
@@ -87,5 +93,11 @@ export const ICONS = {
   clock:
     "M12,20A8,8 0 0,0 20,12A8,8 0 0,0 12,4A8,8 0 0,0 4,12A8,8 0 0,0 12,20M12,2A10,10 0 0,1 22,12A10,10 0 0,1 12,22C6.47,22 2,17.5 2,12A10,10 0 0,1 12,2M12.5,7V12.25L17,14.92L16.25,16.15L11,13V7H12.5Z",
   video_off: "M3.27,2L2,3.27L4.73,6H4A1,1 0 0,0 3,7V17A1,1 0 0,0 4,18H16C16.2,18 16.39,17.92 16.54,17.82L19.73,21L21,19.73M21,6.5L17,10.5V7A1,1 0 0,0 16,6H9.82L21,17.18V6.5Z",
+  full: "M5,5H10V7H7V10H5V5M14,5H19V10H17V7H14V5M17,14H19V19H14V17H17V14M10,17V19H5V14H7V17H10Z",
+  full_exit: "M14,14H19V16H16V19H14V14M5,14H10V19H8V16H5V14M8,5H10V10H5V8H8V5M19,8V10H14V5H16V8H19Z",
+  pip: "M19,11H11V17H19V11M23,19V5C23,3.88 22.1,3 21,3H3A2,2 0 0,0 1,5V19A2,2 0 0,0 3,21H21A2,2 0 0,0 23,19M21,19H3V4.97H21V19Z",
+  close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
+  alert: "M13 14H11V9H13M13 18H11V16H13M1 21H23L12 2L1 21Z",
+  film: "M18,9H16V7H18M18,13H16V11H18M18,17H16V15H18M8,9H6V7H8M8,13H6V11H8M8,17H6V15H8M18,3V5H16V3H8V5H6V3H4V21H6V19H8V21H16V19H18V21H20V3H18Z",
   send: "M2,21L23,12L2,3V10L17,12L2,14V21Z",
 };

@@ -1,7 +1,8 @@
 // ---------------------------------------------------------------------------
 // Visual editors (ha-form)
 // ---------------------------------------------------------------------------
-import { DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, OPENER_DOMAINS } from "./constants.js";
+import { DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_OVERLAY_SECONDS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, OPENER_DOMAINS } from "./constants.js";
+import { DB_FRIGATE_DEFAULTS, DB_PLAYERS } from "./frigate.js";
 import { LANGUAGES } from "./picture.js";
 import { durationSeconds, lang, sameDeps, t } from "./helpers.js";
 import { listDevices } from "./registry-based-resolution.js";
@@ -20,6 +21,9 @@ export const ENTITY_FIELDS = [
   ["tts_entity", ["media_player"]],
   ["tts_engine", ["tts"]],
 ];
+
+// The fields with a help line under them.
+export const HELPED = ["zoom", "messages", "fullscreen_quality", "overlay_timeout", "recordings", "recordings_admin_only", "controls_from", "player", "sd_stream"];
 
 export class DoorbellEditorBase extends HTMLElement {
   // [name, default]
@@ -59,6 +63,20 @@ export class DoorbellEditorBase extends HTMLElement {
       schema.push(
         { name: "camera_view", selector: { select: { mode: "dropdown", options: ["snapshot", "live"].map((v) => ({ value: v, label: tr(`view_${v}`) })) } } },
         {
+          type: "grid",
+          name: "",
+          schema: [
+            {
+              name: "fullscreen_quality",
+              selector: { select: { mode: "dropdown", options: [{ value: "hd", label: "HD" }, { value: "sd", label: "SD" }, { value: "same", label: tr("opt_fullscreen_same") }] } },
+            },
+            { name: "overlay_timeout", selector: { number: { min: 0, max: 300, mode: "box", unit_of_measurement: "s" } } },
+          ],
+        },
+        // With its formats (YAML, an object): not a text to edit here
+        ...(typeof this._config.recordings === "object" || this._config.recordings === false ? [] : [{ name: "recordings", selector: { text: {} } }]),
+        ...(this._config.recordings === false ? [] : [{ name: "recordings_admin_only", selector: { boolean: {} } }]),
+        {
           name: "collapsed",
           selector: { select: { multiple: true, mode: "list", options: ["details", "history"].map((value) => ({ value, label: tr(value) })) } },
         },
@@ -82,6 +100,18 @@ export class DoorbellEditorBase extends HTMLElement {
           return [field, { name: "mute_inverted", selector: { select: { mode: "dropdown", options } } }];
         }),
       },
+      // Frigate cameras: the player, the SD sub-stream and the doorbell's own camera (`instance` in YAML)
+      {
+        type: "expandable",
+        name: "frigate",
+        title: tr("opt_frigate"),
+        icon: "mdi:cctv",
+        schema: [
+          { name: "player", selector: { select: { mode: "dropdown", options: DB_PLAYERS.map((v) => ({ value: v, label: tr(`opt_player_${v}`) })) } } },
+          { name: "sd_stream", selector: { text: {} } },
+        ],
+      },
+      ...(this._config.controls_from === false ? [] : [{ name: "controls_from", selector: { entity: { domain: "camera" } } }]),
       { name: "messages", selector: { text: { multiple: true } } },
       { name: "language", selector: { select: { mode: "dropdown", options: [{ value: "", label: tr("lang_auto") }, ...LANGUAGES.map(([value, label]) => ({ value, label }))] } } },
     );
@@ -91,7 +121,7 @@ export class DoorbellEditorBase extends HTMLElement {
   _render() {
     if (!this._hass || !this._config) return;
     const toggles = this.constructor.toggles;
-    const defaults = { ...Object.fromEntries(toggles), image: "auto", color: "auto", illustration_theme: "auto", camera_view: "snapshot", collapsed: DEFAULT_COLLAPSED, history_count: DEFAULT_HISTORY_COUNT, history_hours: DEFAULT_HISTORY_HOURS, ring_duration: DEFAULT_RING_SECONDS, refresh_interval: DEFAULT_REFRESH, auto_hide_duration: DEFAULT_AUTO_HIDE_SECONDS };
+    const defaults = { ...Object.fromEntries(toggles), image: "auto", color: "auto", illustration_theme: "auto", camera_view: "snapshot", collapsed: DEFAULT_COLLAPSED, history_count: DEFAULT_HISTORY_COUNT, history_hours: DEFAULT_HISTORY_HOURS, ring_duration: DEFAULT_RING_SECONDS, refresh_interval: DEFAULT_REFRESH, auto_hide_duration: DEFAULT_AUTO_HIDE_SECONDS, fullscreen_quality: "hd", overlay_timeout: DEFAULT_OVERLAY_SECONDS, recordings_admin_only: false };
     if (!this._form) {
       this._form = document.createElement("ha-form");
       this._form.addEventListener("value-changed", (ev) => {
@@ -99,6 +129,10 @@ export class DoorbellEditorBase extends HTMLElement {
         const config = { ...ev.detail.value };
         if (config.mute_inverted === "true" || config.mute_inverted === "false") config.mute_inverted = config.mute_inverted === "true";
         else delete config.mute_inverted;
+        // Only what differs from the defaults of `frigate` is written.
+        const frigate = Object.entries(config.frigate ?? {}).filter(([k, v]) => v !== undefined && v !== null && v !== DB_FRIGATE_DEFAULTS[k] && (v !== "" || k === "sd_stream"));
+        if (frigate.length) config.frigate = Object.fromEntries(frigate);
+        else delete config.frigate;
         // A duration written with its unit ("2m") stays so while the field shows the same number of seconds.
         const own = this._config.auto_hide_duration;
         if (typeof own === "string" && config.auto_hide_duration === durationSeconds(own, DEFAULT_AUTO_HIDE_SECONDS, 0, 3600)) config.auto_hide_duration = own;
@@ -113,7 +147,7 @@ export class DoorbellEditorBase extends HTMLElement {
       });
       this.appendChild(this._form);
     }
-    const data = { ...defaults, ...this._config, mute_inverted: typeof this._config.mute_inverted === "boolean" ? String(this._config.mute_inverted) : "auto" };
+    const data = { ...defaults, ...this._config, frigate: { ...DB_FRIGATE_DEFAULTS, ...this._config.frigate }, mute_inverted: typeof this._config.mute_inverted === "boolean" ? String(this._config.mute_inverted) : "auto" };
     // The number field shows a duration written with its unit ("2m", "90s") in seconds.
     if (this._config.auto_hide_duration !== undefined) data.auto_hide_duration = durationSeconds(this._config.auto_hide_duration, DEFAULT_AUTO_HIDE_SECONDS, 0, 3600);
     if (!data.device && !data.camera && !data.doorbell) data.device = DoorbellCard.getStubConfig(this._hass).device;
@@ -135,7 +169,7 @@ export class DoorbellEditorBase extends HTMLElement {
       if (key !== this._schemaKey) {
         this._schemaKey = key;
         this._form.computeLabel = (s) => t(this._hass, this._config, `opt_${s.name}`);
-        this._form.computeHelper = (s) => (s.name === "zoom" || s.name === "messages" ? t(this._hass, this._config, `help_${s.name}`) : undefined);
+        this._form.computeHelper = (s) => (HELPED.includes(s.name) ? t(this._hass, this._config, `help_${s.name}`) : undefined);
         this._form.schema = schema;
       }
     }
