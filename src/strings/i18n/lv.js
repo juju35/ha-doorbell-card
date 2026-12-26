@@ -31,6 +31,7 @@ export default {
   hold_open: "Turiet, lai atvērtu",
   back_snapshot: "Atpakaļ uz momentuzņēmumu",
   live: "Tiešraide",
+  connecting: "Savienojas…",
   camera_unavailable: "Kamera nav pieejama",
   zoom_in: "Rādīt informāciju",
   zoom_out: "Rādīt mazāk",

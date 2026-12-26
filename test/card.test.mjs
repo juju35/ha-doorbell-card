@@ -577,6 +577,10 @@ test("live view (#35): a tap on the snapshot opens it, hold to open opens the do
   click(card, { action: "live" });
   await tick();
   assert.match(html(card), /data-stream="camera\./);
+  // Live once the stream shows only (juju35/ha-camera#127)
+  assert.match(html(card), /class="glass badge">Connecting…</);
+  card._plays = true;
+  card._redraw();
   assert.match(html(card), /class="glass badge live"/);
   assert.match(html(card), /data-action="hold_open"[^>]*>.*Hold to open/s);
   // No microphone outside HTTPS / without the camera's two-way audio.

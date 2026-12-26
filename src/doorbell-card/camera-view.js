@@ -6,6 +6,7 @@ import { DEFAULT_COLLAPSED, DEFAULT_OVERLAY_SECONDS, HOLD_OPEN_MS, ICONS, LIVE_L
 import { dbFrigate, dbFrigateSource, dbGone, dbIsFrigate } from "./frigate.js";
 import { domainOf, esc, svgIcon, valid } from "./helpers.js";
 import { dbFindMedia } from "./live-player.js";
+import { dbWatchPlay } from "./play-watch.js";
 import { dbRecConf, dbRecSources, dbRecTapo } from "./recordings-source.js";
 import { findDevice } from "./registry-based-resolution.js";
 import { DB_CLIPS_REFETCH_MS, dbRingClip, dbRingDays } from "./ring-clips.js";
@@ -211,6 +212,19 @@ export const CameraView = (Base) =>
           clearTimeout(this._playerTimer);
           this._playerTimer = setTimeout(() => this._redraw(), 0);
         });
+        // Live once the stream shows; Connecting… before its first frame, and again when it drops
+        const stream = this._stream;
+        this._plays = false;
+        dbWatchPlay(
+          stream,
+          () => dbFindMedia(stream, "video") || dbFindMedia(stream, "img"),
+          (on) => {
+            if (stream !== this._stream || on === this._plays) return;
+            this._plays = on;
+            clearTimeout(this._playsTimer);
+            this._playsTimer = setTimeout(() => this._redraw(), 0);
+          },
+        );
         // The browser refused to start it with its sound: it plays without, and the button says so.
         this._stream.addEventListener("db-muted", () => {
           this._sound = false;
@@ -241,6 +255,7 @@ export const CameraView = (Base) =>
       this._dropTap();
       this._stream.remove();
       this._stream = this._mic = null;
+      this._plays = false;
     }
 
     // ---- The picture: zoom, controls that fade, fullscreen ---------------
@@ -549,7 +564,7 @@ export const CameraView = (Base) =>
           ].join("")
         : "";
       const left = [
-        live && !bare.has("live") ? `<span class="glass badge live"><span class="dot"></span>${esc(this._t("live"))}</span>` : "",
+        live && !bare.has("live") ? (this._plays ? `<span class="glass badge live"><span class="dot"></span>${esc(this._t("live"))}</span>` : `<span class="glass badge">${esc(this._t("connecting"))}</span>`) : "",
         det ? `<span class="glass det ${status.cls}">${svgIcon(status.key === "person" ? ICONS.person : ICONS.motion)}${esc(status.text)}</span>` : "",
         live && this._full && !bare.has("quality") ? this._qualitySeg(dev) : "",
       ].join("");

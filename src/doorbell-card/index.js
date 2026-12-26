@@ -19,6 +19,7 @@ import "./video-idle.js";
 import "./recordings-source.js";
 import "./recordings.js";
 import "./ring-clips.js";
+import "./play-watch.js";
 import "./camera-view.js";
 import "./cards.js";
 import "./visual-editors.js";

@@ -67,6 +67,8 @@ customElements.define("ha-web-rtc-player", class extends HTMLElement {
     this.innerHTML = "<img alt=''>";
     this.firstChild.src = this.posterUrl;
     this.fitMode = this._fit;
+    // Its first frame is in
+    setTimeout(() => this.dispatchEvent(new Event("load", { bubbles: true, composed: true })));
   }
   set fitMode(v) {
     this._fit = v;

@@ -31,6 +31,7 @@ export default {
   hold_open: "Håll för att öppna",
   back_snapshot: "Tillbaka till stillbilden",
   live: "Live",
+  connecting: "Ansluter…",
   camera_unavailable: "Kameran är inte tillgänglig",
   zoom_in: "Visa detaljer",
   zoom_out: "Visa mindre",

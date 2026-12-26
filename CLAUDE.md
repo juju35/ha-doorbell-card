@@ -102,11 +102,11 @@ done
 ```
 
 ### Where the code is
-- **ha-camera** — the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt; where most features start. `src/home-camera-card/`: `card.js`, `mini-card.js`, `player-popup.js`, `tile-zoom.js`, `tile-idle.js`, `entity-discovery.js`, `snapshot-helpers.js`, `frigate.js`, `frigate-events.js`, `frigate-timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`; the panel in `src/home-camera-panel/`
-- **ha-security-panel** — the overview and the Cameras tab, copied from ha-camera. `src/security-panel/camera/`: `wall.js`, `zoom.js`, `idle.js`, `entity-discovery.js`, `helpers.js`, `styles.js`, `frigate.js`, `events.js`, `timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
-- **ha-baby-monitor-card** — one camera, live, with fullscreen and pan & tilt. `src/baby-monitor-card.js`; `src/shared/`: `baby.js` (Frigate and its native camera), `video-zoom.js`, `video-idle.js`, `recordings.js`, `recordings-source.js`
-- **ha-doorbell-card** — the doorbell's camera, live after a tap or always, Hold to talk and Hold to open, a ring's recording. `src/doorbell-card/`: `camera-view.js`, `camera-styles.js`, `live-player.js`, `camera-streams.js`, `frigate.js`, `video-zoom.js`, `video-idle.js`, `recordings.js`, `recordings-source.js`, `ring-clips.js`
-- **ha-second-home** — the cameras of the Security card: still pictures, a Live button for the Frigate ones. `src/second-home-panel/`: `camera-zoom.js`, `camera-frigate.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
+- **ha-camera** — the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt; where most features start. `src/home-camera-card/`: `card.js`, `mini-card.js`, `player-popup.js`, `play-watch.js`, `tile-zoom.js`, `tile-idle.js`, `entity-discovery.js`, `snapshot-helpers.js`, `frigate.js`, `frigate-events.js`, `frigate-timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`; the panel in `src/home-camera-panel/`
+- **ha-security-panel** — the overview and the Cameras tab, copied from ha-camera. `src/security-panel/camera/`: `wall.js`, `play-watch.js`, `zoom.js`, `idle.js`, `entity-discovery.js`, `helpers.js`, `styles.js`, `frigate.js`, `events.js`, `timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
+- **ha-baby-monitor-card** — one camera, live, with fullscreen and pan & tilt. `src/baby-monitor-card.js`; `src/shared/`: `baby.js` (Frigate and its native camera), `play-watch.js`, `video-zoom.js`, `video-idle.js`, `recordings.js`, `recordings-source.js`
+- **ha-doorbell-card** — the doorbell's camera, live after a tap or always, Hold to talk and Hold to open, a ring's recording. `src/doorbell-card/`: `camera-view.js`, `camera-styles.js`, `live-player.js`, `play-watch.js`, `camera-streams.js`, `frigate.js`, `video-zoom.js`, `video-idle.js`, `recordings.js`, `recordings-source.js`, `ring-clips.js`
+- **ha-second-home** — the cameras of the Security card: still pictures, a Live button for the Frigate ones. `src/second-home-panel/`: `camera-zoom.js`, `camera-frigate.js`, `play-watch.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
 
 Not in the rule, as they only embed Home Assistant's player without controls of their own: **ha-3d-printer-card** and **ha-mower-card** (`ha-camera-stream`),
 **ha-workshop-panel** (a `picture-entity` card). A bug of the stream itself (kept through a redraw, stopped off screen, two sessions for one camera) is looked for there too.
@@ -120,6 +120,8 @@ GitHub's code search misses repos, so no result there proves nothing.
   `frigate.player` (`auto`), `frigate.sd_stream` (`{camera}_sub`), `frigate.instance`. In the settings of ha-second-home and
   ha-security-panel, Frigate's are `frigate_player` and `frigate_sd_stream`; the native camera and the instance are found by themselves.
 - Zoom: pinch, or double tap for 2.5×, up to 5×; the zoom level goes back to the whole image.
+- *Live* is said once the stream plays, never before: *Connecting…* (or the spinner, in ha-security-panel) until its first frame and whenever it drops,
+  told by the player (`play-watch.js`, the same in the five). A still picture is never called live.
 - While Frigate is unavailable, its native camera stands in; without one, the image says so.
 - The controls that fade out come back with the next touch, which does nothing else.
 

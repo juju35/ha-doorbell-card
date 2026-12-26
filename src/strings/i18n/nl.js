@@ -31,6 +31,7 @@ export default {
   hold_open: "Ingedrukt houden om te openen",
   back_snapshot: "Terug naar de momentopname",
   live: "Live",
+  connecting: "Verbinden…",
   camera_unavailable: "Camera niet beschikbaar",
   zoom_in: "Details tonen",
   zoom_out: "Minder tonen",
