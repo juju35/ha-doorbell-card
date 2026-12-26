@@ -62,13 +62,15 @@ const HA_CARD = `customElements.define("ha-card", class extends HTMLElement {
 const PLAYERS = `customElements.define("ha-camera-stream", class extends HTMLElement {});
 customElements.define("ha-web-rtc-player", class extends HTMLElement {
   connectedCallback() {
+    // Centred by the player: inlinePictures() puts another element in the picture's place
+    this.style.cssText = "display:flex;align-items:center";
     this.innerHTML = "<img alt=''>";
     this.firstChild.src = this.posterUrl;
     this.fitMode = this._fit;
   }
   set fitMode(v) {
     this._fit = v;
-    if (this.firstChild) this.firstChild.style.cssText = "position:absolute;left:0;width:100%;" + (v === "contain" ? "height:auto;aspect-ratio:16/9;top:50%;transform:translateY(-50%)" : "top:0;height:100%");
+    if (this.firstChild) this.firstChild.style.cssText = "position:static;width:100%;" + (v === "contain" ? "height:auto;aspect-ratio:16/9" : "height:100%");
   }
   get fitMode() { return this._fit; }
   async toggleMicrophone() {}
