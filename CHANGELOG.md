@@ -1,11 +1,23 @@
 # Changelog
 
-## 1.4.1 - 2026-12-26
+## 1.5.0 - 2026-12-26
+
+### Features
+
+The camera now behaves as on ha-camera, ha-baby-monitor-card and ha-security-panel:
+
+- **Fullscreen**: a tap on the live view opens it, another one leaves it; its cross closes the live view, which a tap did before. **Hold to talk** and **Hold to open** become an intercom's large round buttons, under the picture or beside it. The screen stays awake.
+- **Zoom** (a double tap, two fingers, a trackpad pinch, the wheel in fullscreen), a **sound** button, also with `camera_view: live`, and **picture in picture**, which goes on out of the card's sight.
+- **HD | SD** under the title when the doorbell has both: two camera entities (Reolink clear and fluent, UniFi Protect's resolutions), the camera's own `select`, or a Frigate sub-stream. HD in fullscreen, unless `fullscreen_quality` says otherwise.
+- The buttons over the live view **fade out** after 5 seconds (`overlay_timeout`, `0` for never), but the two you hold. `hide_overlay` leaves some of them out.
+- **Frigate**: its sub-stream in SD, `frigate: { player, sd_stream, instance }`, and the doorbell's own camera (`controls_from`, found by itself), which completes the card and plays while Frigate is unavailable, with *Frigate unavailable* on the picture.
+- **Recordings** on a timeline (`recordings`, found by themselves with Tapo Cameras), and **Watch** next to each ring that was filmed: its recording plays in the camera's place. `recordings_admin_only` keeps them for the administrators.
+- With `camera_view: live`, a tap on the camera opens fullscreen instead of its dialog, which has its own button.
 
 ### Fixes
 
 - **The live stream no longer starts again** each time the card changes. It did on a motion, a ring, and every minute with *5 minutes ago*: eight connections in five minutes. The card is now drawn again around its video.
-- **One session per camera**, as on ha-camera: the live view plays WebRTC alone, or HLS alone when WebRTC brings no picture, and tries WebRTC again behind it later. Home Assistant's player opened both side by side, which doorbells that allow few connections do not stand. **Hold to talk** works as before, and shows only while the player can take the microphone.
+- **One session per camera**, as on ha-camera: the live view plays WebRTC alone, or HLS alone when WebRTC brings no picture, and tries WebRTC again behind it later. Home Assistant's player opened both side by side, which a doorbell that allows few connections does not stand. **Hold to talk** works as before, and shows only while the player can take the microphone.
 - A quick scroll away and back keeps the live view: it stops after 3 seconds out of sight.
 - `camera_view: live` plays even when no other card of the page has loaded Home Assistant's player.
 - A slow camera is asked for one snapshot at a time, instead of a new one every `refresh_interval` seconds that dropped the one on its way.

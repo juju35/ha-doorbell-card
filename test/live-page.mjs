@@ -45,7 +45,15 @@ export const open = async (config = {}, { width = 420, tag = "doorbell-card", la
           this.dispatchEvent(new CustomEvent("microphone-changed", { bubbles: true, composed: true }));
         }
       });
-    customElements.define("ha-card", class extends HTMLElement {});
+    customElements.define(
+      "ha-card",
+      class extends HTMLElement {
+        constructor() {
+          super();
+          this.attachShadow({ mode: "open" }).innerHTML = "<style>:host{display:block;background:var(--card-background-color);color:var(--primary-text-color);border-radius:12px}</style><slot></slot>";
+        }
+      },
+    );
   }, late);
   await page.addScriptTag({ content: `${stringsSource}\n${doorbellCardSource}` });
   await page.evaluate(

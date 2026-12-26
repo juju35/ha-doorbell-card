@@ -39,7 +39,10 @@ The cards work on top of the integrations you already use — [Ring](https://www
 - Two cards: a full **Doorbell Card** (`custom:doorbell-card`) and a compact **Doorbell Mini Card** (`custom:doorbell-mini-card`)
 - Drawn video doorbell, dark, white or stainless steel (per brand, or `color`), colored by its state and animated: it **vibrates with sound waves while it rings**, sweeps a radar above its lens on motion and frames a detected person (see [Animations](#animations)); or your own picture
 - Header icon in a tinted round badge taking the color of the state, and a status chip on the title line: **Ringing** (orange), **Person** / **Motion** (blue), **Door unlocked** (orange), **Idle** (green), **Offline** (red)
-- Camera preview: snapshot refreshed every 10 seconds (`refresh_interval`), or the live stream (`camera_view: live`); its frame glows and a banner says someone is at the door while it rings. A tap on the snapshot opens the live view (with its sound; another tap, a click elsewhere or 5 minutes bring the snapshot back), where **Hold to talk** speaks through the doorbell (Home Assistant's own two-way audio: a camera that supports it over WebRTC, on an HTTPS page) and **Hold to open** opens the door after a second held (a ring fills, no confirmation). `live_on_tap: false` keeps the camera's more-info dialog on a tap
+- Camera preview: snapshot refreshed every 10 seconds (`refresh_interval`), or the live stream (`camera_view: live`); its frame glows and a banner says someone is at the door while it rings. A tap on the snapshot opens the live view (with its sound; its cross, a click elsewhere or 5 minutes bring the snapshot back), where **Hold to talk** speaks through the doorbell (Home Assistant's own two-way audio: a camera that supports it over WebRTC, on an HTTPS page) and **Hold to open** opens the door after a second held (a ring fills, no confirmation). `live_on_tap: false` keeps the camera's more-info dialog on a tap
+- On the live view, as on [ha-camera](https://github.com/juju35/ha-camera): a tap opens **fullscreen** (another one leaves it), where **Hold to talk** and **Hold to open** become an intercom's large round buttons; a double tap, two fingers or a trackpad pinch **zoom in**; sound, picture in picture and **HD | SD** when the doorbell has both streams. The buttons fade out after 5 seconds (`overlay_timeout`), but the two you hold
+- [Frigate](#frigate) cameras: its sub-stream in SD, and the doorbell's own camera while Frigate is unavailable
+- [Recordings](#recordings): the camera's own on a timeline, and **Watch** next to each ring that was filmed
 - Last visitor: time, day and how long ago, with its snapshot (taken by the card when the ring arrives, or the integration's snapshot image)
 - Ring history from the recorder (last 24 hours by default), with the snapshots the card took for the rings it saw
 - Quick actions, as smoked-glass buttons: **Open** the door or the gate (a lock is opened — or unlocked —, a relay button pressed, a switch or script turned on), always after a confirmation at the top of the card unless `confirm_open: false`; **Message**, a list of quick messages spoken on a speaker (text-to-speech) or shown on the doorbell's display (UniFi Protect LCD message); **Mute** / **Unmute** the chime or the doorbell's button sound
@@ -148,6 +151,9 @@ auto_hide: false
 auto_hide_duration: 60
 camera_view: snapshot
 live_on_tap: true
+fullscreen_quality: hd
+overlay_timeout: 5
+recordings: /media/door
 refresh_interval: 10
 ring_duration: 30
 history_hours: 24
@@ -203,12 +209,19 @@ lock: switch.gate_relay
 | `auto_hide` | both | `false` | Hide the card at rest: it shows on a ring, a motion or a person, and hides again `auto_hide_duration` after the last one ended. It leaves no empty space in a sections view, and stays shown while the dashboard is edited, in the card editor's preview and in the card picker. Hidden, it loads no snapshot, the live stream stops and an open popup closes. See [Auto-hide](#auto-hide) |
 | `auto_hide_duration` | both | `60` | How long the card stays shown after the last ring, motion or person ended (with `auto_hide`): seconds (`90`, `"90s"`) or minutes (`"2m"`), at most an hour; a new event starts it again |
 | `camera_view` | both | `snapshot` | `snapshot` (refreshed every `refresh_interval` seconds) or `live` (the camera's stream: WebRTC alone, else HLS alone, one session per camera) |
-| `live_on_tap` | both | `true` | A tap on the snapshot opens the live view, with **Hold to talk** and **Hold to open** (see above); `false`: the camera's more-info dialog, as before. With `camera_view: live` the stream is always shown, with the same two buttons, and a tap opens the dialog |
+| `live_on_tap` | both | `true` | A tap on the snapshot opens the live view, with **Hold to talk** and **Hold to open** (see above); `false`: the camera's more-info dialog, as before. With `camera_view: live` the stream is always shown, muted at first, with the same two buttons; its details button opens the dialog |
+| `fullscreen_quality` | both | `hd` | Quality in fullscreen when the doorbell has an HD and an SD stream: `hd`, `sd` or `same` (as in the card); put back on the way out. The HD \| SD switch is under the title: for this browser alone with two camera entities (Reolink clear and fluent, UniFi Protect's resolutions) or a Frigate sub-stream, for every viewer when it is the camera's own `select` |
+| `overlay_timeout` | both | `5` | Seconds without a touch, a mouse move or a key before the buttons over the live view fade out (`0`: never). The next touch brings them back, and does nothing else. **Hold to talk**, **Hold to open** and the visitor's marks stay |
+| `hide_overlay` | both | — | YAML only: what to leave out of the live view, an entry or a list — `live`, `quality` (HD \| SD in fullscreen), `sound`, `pip`, `details`, `full`, `talk`, `open` |
+| `frigate` | both | — | [Frigate](#frigate) cameras: `player`, `sd_stream`, `instance` (YAML only) |
+| `controls_from` | both | Found by itself | The doorbell's own camera behind a [Frigate](#frigate) one; `false` (YAML) for none |
+| `recordings` | both | Found with Tapo Cameras | Where the camera's [recordings](#recordings) are: a folder of Home Assistant's media (`/media/door`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
+| `recordings_admin_only` | both | `false` | The recordings for the administrators only. It hides them from the card, it is not an access right: Home Assistant's media browser still lists them for every user |
 | `refresh_interval` | both | `10` | Seconds between two snapshots of the preview (`0`: only when Home Assistant gives a new picture). A slow camera is asked for one at a time. Nothing is loaded while the card is hidden, and the live stream stops (3 seconds after the card left the screen) |
 | `ring_duration` | both | `30` | Seconds a ring is shown as **Ringing** after a doorbell `event`, or after a doorbell `binary_sensor` turned on (and while it stays on); also used for motion and person events |
 | `history_hours` | both | `24` | Period of the ring history, in hours |
 | `history_count` | both | `5` | Rings listed in the history |
-| `collapsed` | both | `[details]` | Sections folded by default, among `details` and `history` (`[]` to unfold everything) |
+| `collapsed` | both | `[details]` | Sections folded by default, among `details` and `history` (`[]` to unfold both; the recordings always start folded) |
 | `zoom` | mini | `true` | Detail button at the top right of the mini card: it shows the full card's content (with the same options, so `show_history`, `collapsed`, `camera_view`… can be set on the mini card too, in YAML or in its visual editor) and switches back to the compact view; a click outside the card also brings the compact view back. `false` removes the button |
 | `messages` | both | — | Quick messages of the **Message** button. Without a list, the options of the doorbell's message `select` (UniFi Protect) are offered |
 | `tts_entity` | both | — | Speaker (`media_player`) that speaks the quick messages |
@@ -231,7 +244,48 @@ Every entity is found on the device; these options replace what was found, or co
 | `battery` | `sensor` | Device class `battery` |
 | `message_entity` | `select`, `text` | Named message, LCD or doorbell text; UniFi Protect's doorbell `text` (any message) and its doorbell text `select` (the console's messages) |
 
+### Frigate
+
+A Frigate camera set as `camera` (or its device) plays through Home Assistant's player, and its sub-stream straight from Frigate's go2rtc in SD, through the [Frigate integration](https://github.com/blakeblackshear/frigate-hass-integration). A stream that brings no picture gives way to Home Assistant's player.
+
+```yaml
+type: custom:doorbell-card
+device: Front door
+camera: camera.front_door_frigate
+frigate:
+  player: auto                # auto, frigate (every stream straight from Frigate) or home_assistant (never)
+  sd_stream: "{camera}_sub"   # name of the sub-stream in go2rtc; empty for none
+  instance: frigate           # the client id, with several Frigate servers
+```
+
+The **doorbell's own camera** completes it: the camera of the device shown, else the only one of the Frigate camera's area, else the one with its name; or the one set in `controls_from`. Its ring, battery and other sensors fill what Frigate does not have, and while Frigate is unavailable it plays in its place, with *Frigate unavailable* on the picture. A lock or a relay is only taken from it when it is the device shown or set in `controls_from`: a door is never opened on a guess.
+
+**Hold to talk** needs Home Assistant's player: it is not there on a stream played straight from Frigate.
+
+### Recordings
+
+With the camera's recordings in Home Assistant's media, a **Recordings** section, folded at the foot of the card, shows them on a timeline: the day, its 24 hours with a block per recording, and the recordings side by side; position, speed, zoom, sound, a picture of the moment, download, fullscreen, and favourites kept with your Home Assistant user. Next to each ring of the history, **Watch** plays its recording in the camera's place, from 5 seconds before the ring; *Not filmed* says there is none.
+
+With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), 1.6.0 or newer) and an SD card in the camera, they are found by themselves. Otherwise, give the folder where your recordings are written, a folder per day in it:
+
+```yaml
+recordings:
+  path: /media/door
+  day_format: YYYY-MM-DD              # only when the days are not read right
+  file_format: HH-mm-ss_HH-mm-ss      # only when the hours are not read right
+```
+
+The folders are read when the ring history is unfolded and the card on screen, then every 10 minutes; no video is loaded before you choose it.
+
 ## Screenshots
+
+### Live view, fullscreen and recordings
+
+| Light | Dark |
+|---|---|
+| <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-live.png" alt="live view on the card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-live-dark.png" alt="live view on the card, dark" width="400"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-fullscreen.png" alt="live view in fullscreen on a phone" width="240"> | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-fullscreen-dark.png" alt="live view in fullscreen on a phone, dark" width="240"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-recordings.png" alt="recordings and the rings filmed" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-recordings-dark.png" alt="recordings and the rings filmed, dark" width="400"> |
 
 ### Animations
 
@@ -357,7 +411,7 @@ The history comes from the recorder (`history/history_during_period` over `histo
 npm install
 npm run build        # bundles src/strings.js + src/doorbell-card.js into dist/doorbell-card.js, translations split into dist/doorbell-card.i18n.<lang>.js
 npm run check        # builds and checks the card (run in CI)
-npm test             # unit tests (no browser)
+npm test             # unit tests (some in Chromium, skipped without it)
 npm run screenshots  # renders the cards (and one GIF per animated state, needs ffmpeg) with mock data into screenshots/
 ```
 

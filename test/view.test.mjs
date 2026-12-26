@@ -1,0 +1,286 @@
+// The camera's view in Chromium: fullscreen, sound, HD / SD, zoom, fading controls, Frigate, recordings.
+import assert from "node:assert/strict";
+import { after, test } from "node:test";
+import { browser, open, skip } from "./live-page.mjs";
+
+after(() => browser?.close());
+const RTC = "ha-web-rtc-player";
+const tap = (page, sel) => page.evaluate((sel) => $(sel).dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1, clientX: 100, clientY: 100 })), sel);
+const live = async (page) => {
+  await tap(page, ".cam");
+  await page.clock.runFor(100);
+};
+// Fullscreen as on an iPhone: the browser offers none
+const noFullscreen = (page) => page.evaluate(() => void (Element.prototype.requestFullscreen = undefined));
+
+test("live: a tap opens fullscreen, another one leaves it, the same stream goes on; the cross closes", { skip }, async () => {
+  const page = await open();
+  assert.equal(await page.evaluate(() => !!$('.actions [data-action="open"]')), true);
+  await live(page);
+  const r = await page.evaluate(() => [...el.shadowRoot.querySelectorAll(".tr button")].map((b) => b.dataset.action).join());
+  assert.equal(r, "sound,pip,full,live_close");
+  assert.equal(await page.evaluate(() => !!$('.actions [data-action="open"]')), false, "opened by the button held on the picture");
+  await noFullscreen(page);
+  await tap(page, ".cam");
+  await page.clock.runFor(400);
+  const full = () =>
+    page.evaluate(() => {
+      const box = $(".cam").getBoundingClientRect();
+      return [$(".cam").classList.contains("full"), box.width === innerWidth && box.height === innerHeight, $(".cam").matches(":popover-open"), sessions.join(), $(".stream db-camera-stream").fitMode];
+    });
+  assert.deepEqual(await full(), [true, true, true, RTC, "contain"]);
+  // The card changes meanwhile: still in fullscreen
+  await page.evaluate(() => push({ "binary_sensor.door_motion": st("binary_sensor.door_motion", "on", { device_class: "motion" }) }));
+  assert.deepEqual(await full(), [true, true, true, RTC, "contain"]);
+  await tap(page, ".cam");
+  await page.clock.runFor(400);
+  assert.deepEqual(await full(), [false, false, false, RTC, "cover"]);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(50);
+  await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+  await page.clock.runFor(50);
+  assert.equal((await full())[0], false);
+  await tap(page, '[data-action="live_close"]');
+  await page.clock.runFor(50);
+  assert.deepEqual(await page.evaluate(() => [!!$(".stream"), sessions.at(-1)]), [false, `-${RTC}`]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test("the browser's own fullscreen; the camera gone, it ends", { skip }, async () => {
+  const page = await open();
+  await live(page);
+  await page.locator('[data-action="full"]').click();
+  await page.clock.runFor(100);
+  assert.deepEqual(await page.evaluate(() => [!!document.fullscreenElement, $(".cam").classList.contains("full"), sessions.join()]), [true, true, RTC]);
+  await page.evaluate(() => push({ "camera.door": st("camera.door", "unavailable") }));
+  await page.clock.runFor(100);
+  await page.waitForFunction(() => !document.fullscreenElement);
+  assert.deepEqual(await page.evaluate(() => [el._full, !!$(".cam .none")]), [false, true]);
+  await page.close();
+});
+
+test("sound: on when opened by a tap, off when always live; the button switches it", { skip }, async () => {
+  for (const [config, quiet] of [[{}, false], [{ camera_view: "live" }, true]]) {
+    const page = await open(config);
+    if (!quiet) await live(page);
+    const muted = () => page.evaluate(() => [$(".stream db-camera-stream").muted, $('[data-action="sound"]').title]);
+    const titles = { true: "Turn the sound on", false: "Turn the sound off" };
+    assert.deepEqual(await muted(), [quiet, titles[quiet]]);
+    await tap(page, '[data-action="sound"]');
+    assert.deepEqual(await muted(), [!quiet, titles[!quiet]]);
+    await page.close();
+  }
+});
+
+test("a double tap zooms in, and back, without fullscreen; the zoom outlives a redraw", { skip }, async () => {
+  const page = await open();
+  await live(page);
+  await tap(page, ".cam");
+  await tap(page, ".cam");
+  await page.clock.runFor(500);
+  const zoom = () => page.evaluate(() => [$(".cam").classList.contains("full"), $(".unzoom").hidden, $(".unzoom").textContent, $(".stream").style.transform !== ""]);
+  assert.deepEqual(await zoom(), [false, false, "2.5×", true]);
+  await page.evaluate(() => push({ "binary_sensor.door_motion": st("binary_sensor.door_motion", "on", { device_class: "motion" }) }));
+  assert.deepEqual(await zoom(), [false, false, "2.5×", true]);
+  await tap(page, ".unzoom");
+  assert.deepEqual((await zoom()).slice(1, 2), [true]);
+  await page.close();
+});
+
+test("the controls fade after overlay_timeout, Hold to open never; 0 keeps them", { skip }, async () => {
+  for (const [config, fades] of [[{}, true], [{ overlay_timeout: 0 }, false]]) {
+    const page = await open(config);
+    await live(page);
+    const seen = () => page.evaluate(() => [".tr", '[data-action="hold_open"]'].map((s) => getComputedStyle($(s)).opacity !== "0"));
+    assert.deepEqual(await page.evaluate(() => $(".cam").hasAttribute("idle")), false);
+    await page.clock.runFor(6000);
+    assert.equal(await page.evaluate(() => $(".cam").hasAttribute("idle")), fades);
+    await page.waitForTimeout(400);
+    assert.deepEqual(await seen(), [!fades, true]);
+    await page.close();
+  }
+});
+
+const reolink = (page) =>
+  page.evaluate(() => {
+    const cam = (name) => ({ supported_features: 2, friendly_name: name });
+    const add = (id) => ({ [id]: { entity_id: id, device_id: "d", platform: "reolink" } });
+    push({ "camera.door": undefined, "camera.door_fluent": st("camera.door_fluent", "idle", cam("Fluent")), "camera.door_clear": st("camera.door_clear", "idle", cam("Clear")) }, { entities: { ...hass.entities, ...add("camera.door_fluent"), ...add("camera.door_clear") } });
+  });
+
+test("HD / SD: the device's two cameras, HD in fullscreen then back, the choice kept in the browser", { skip }, async () => {
+  const page = await open();
+  await page.evaluate(() => {
+    delete hass.entities["camera.door"];
+  });
+  await reolink(page);
+  await live(page);
+  const plays = () => page.evaluate(() => [player()?.entityid, $('.seg .on')?.textContent]);
+  assert.deepEqual(await plays(), ["camera.door_fluent", "SD"]);
+  await noFullscreen(page);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(100);
+  assert.deepEqual(await plays(), ["camera.door_clear", "HD"]);
+  assert.equal(await page.evaluate(() => !!$(".cam.full .tl .seg")), true);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(100);
+  assert.deepEqual(await plays(), ["camera.door_fluent", "SD"]);
+  await tap(page, '.srow [data-quality="hd"]');
+  await page.clock.runFor(100);
+  assert.deepEqual([await plays(), await page.evaluate(() => localStorage.getItem("doorbell-card-quality"))], [["camera.door_clear", "HD"], "hd"]);
+  assert.deepEqual(await page.evaluate(() => calls), []);
+  await page.close();
+});
+
+test("HD / SD: the camera's own select, put back on the way out of fullscreen", { skip }, async () => {
+  const page = await open();
+  await page.evaluate(() => {
+    hass.callService = async (domain, service, data) => {
+      calls.push(data.option);
+      push({ [data.entity_id]: { ...hass.states[data.entity_id], state: data.option } });
+    };
+    push({ "select.door_quality": st("select.door_quality", "SD", { options: ["HD", "SD"] }) }, { entities: { ...hass.entities, "select.door_quality": { entity_id: "select.door_quality", device_id: "d", platform: "tapo" } } });
+  });
+  await live(page);
+  await noFullscreen(page);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(100);
+  assert.equal(await page.evaluate(() => $(".cam.full .seg .on").textContent), "HD");
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(100);
+  assert.deepEqual(await page.evaluate(() => calls), ["HD", "SD"]);
+  await page.close();
+});
+
+const frigate = (page, state = "idle") =>
+  page.evaluate((state) => {
+    window.RTCPeerConnection = class {
+      addTransceiver() {}
+      close() {}
+    };
+    window.sockets = [];
+    window.WebSocket = class {
+      constructor(url) {
+        this.url = url;
+        sockets.push(this);
+      }
+      close() {}
+    };
+    push(
+      { "camera.porch": st("camera.porch", state, state === "idle" ? { supported_features: 2, camera_name: "porch", client_id: "nas", friendly_name: "Porch" } : {}) },
+      { entities: { ...hass.entities, "camera.porch": { entity_id: "camera.porch", device_id: "f", platform: "frigate" } }, devices: { ...hass.devices, f: { id: "f", name: "Porch", area_id: "porch" } } },
+    );
+  }, state);
+
+test("Frigate: its sub-stream in SD; without it, Home Assistant's player; unavailable, the doorbell's own camera", { skip }, async () => {
+  const page = await open({ camera: "camera.porch" });
+  await frigate(page);
+  await live(page);
+  const plays = () => page.evaluate(() => [player()?.source?.stream ?? player()?.entityid, $(".seg .on")?.textContent, $(".fdown")?.textContent.trim() ?? null, $(".cam").classList.contains("full")]);
+  assert.deepEqual(await plays(), ["camera.porch", "HD", null, false]);
+  await tap(page, '[data-quality="sd"]');
+  await page.clock.runFor(100);
+  assert.deepEqual(await plays(), ["porch_sub", "SD", null, false]);
+  assert.match(await page.evaluate(() => sockets.at(-1).url), /^wss:.*\/api\/frigate\/nas\/webrtc\/api\/ws\?src=porch_sub$/);
+  assert.equal(await page.evaluate(() => !!$('[data-action="talk"]')), false, "no microphone through Frigate's own stream");
+  await page.evaluate(() => sockets.at(-1).onmessage({ data: '{"type":"error"}' }));
+  await page.clock.runFor(100);
+  assert.equal((await plays())[0], "camera.porch");
+  // Frigate goes down in fullscreen: the doorbell's own camera, in place, and back
+  await noFullscreen(page);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(100);
+  await frigate(page, "unavailable");
+  await page.clock.runFor(100);
+  assert.deepEqual(await plays(), ["camera.door", undefined, "Frigate unavailable", true]);
+  await frigate(page);
+  await page.clock.runFor(100);
+  assert.deepEqual((await plays()).slice(2), [null, true]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test("Frigate unavailable without another camera: said in the picture's place", { skip }, async () => {
+  const page = await open({ camera: "camera.porch", controls_from: false });
+  await frigate(page, "unavailable");
+  assert.equal(await page.evaluate(() => $(".cam .none").textContent), "Frigate unavailable");
+  await page.close();
+});
+
+const media = (page) =>
+  page.evaluate(() => {
+    window.browsed = 0;
+    window.HTMLMediaElement.prototype.play = async function () {
+      window.played = this.src;
+    };
+    const file = (name) => ({ title: name, media_content_id: `media-source://media_source/local/door/2026-11-13/${name}`, media_class: "video", media_content_type: "video/mp4", can_play: true, can_expand: false });
+    hass.ws["media_source/browse_media"] = (m) => {
+      browsed++;
+      return /door$/.test(m.media_content_id)
+        ? { children: [{ title: "2026-11-13", media_content_id: `${m.media_content_id}/2026-11-13`, can_expand: true, can_play: false }] }
+        : { children: [file("08-15-00_08-15-40.mp4"), file("10-42-10_10-43-00.mp4")] };
+    };
+    hass.ws["media_source/resolve_media"] = (m) => ({ url: `/media/${m.media_content_id.split("/").at(-1)}` });
+    hass.config = { time_zone: "UTC" };
+    push({ "event.door_ding": st("event.door_ding", "2026-11-13T10:42:00.000Z", hass.states["event.door_ding"].attributes, 5) });
+  });
+
+test("recordings: a ring is watched in the camera's place, one without says so; the timeline unfolds", { skip }, async () => {
+  const page = await open({ recordings: "/media/door" });
+  await media(page);
+  await page.evaluate(() => {
+    const at = (s) => ({ s, a: { event_type: "ring" }, lu: 0 });
+    hass.ws["history/history_during_period"] = () => ({ "event.door_ding": [at("2026-11-13T08:15:30.000Z"), at("2026-11-13T09:30:00.000Z")] });
+    el.setConfig({ ...el._config });
+  });
+  await page.clock.runFor(200);
+  const rows = () => page.evaluate(() => [...el.shadowRoot.querySelectorAll(".hist-row")].map((r) => r.lastElementChild.textContent.trim()));
+  assert.deepEqual(await rows(), ["Watch", "Not filmed", "Watch"]);
+  assert.equal(await page.evaluate(() => !!$("db-recordings")), false, "nothing drawn before it is asked for");
+  await tap(page, '.hist-row:last-child [data-action="replay"]');
+  await page.clock.runFor(200);
+  // The ring at 08:15:30, 30 s into its recording: played from 5 s before
+  const r = await page.evaluate(() => {
+    const p = $(".replay db-recordings");
+    return [!!$(".cam"), played, p._from, getComputedStyle(p.shadowRoot.querySelector(".strip")).display, $('.hist-row:last-child [data-action="replay"]').getAttribute("aria-pressed")];
+  });
+  assert.deepEqual(r, [false, "https://ha.test/media/08-15-00_08-15-40.mp4", 25, "none", "true"]);
+  // Drawn again: the same player
+  await page.evaluate(() => {
+    window.first = $(".replay db-recordings");
+    push({ "binary_sensor.door_motion": st("binary_sensor.door_motion", "on", { device_class: "motion" }) });
+  });
+  assert.equal(await page.evaluate(() => $(".replay db-recordings") === first), true);
+  await tap(page, '[data-action="replay_close"]');
+  assert.equal(await page.evaluate(() => !!$(".cam img")), true);
+  await tap(page, '[data-section="recordings"]');
+  await page.clock.runFor(200);
+  assert.equal(await page.evaluate(() => $(".rec db-recordings").shadowRoot.querySelectorAll(".clip").length), 2);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test("recordings: none, for the administrators only, or off: no section and nothing asked", { skip }, async () => {
+  for (const config of [{}, { recordings: false }, { recordings: "/media/door", recordings_admin_only: true }]) {
+    const page = await open(config);
+    await media(page);
+    await page.evaluate(() => push({}, { user: { is_admin: false } }));
+    await page.evaluate(() => void (browsed = 0));
+    await page.clock.runFor(700000);
+    assert.deepEqual(await page.evaluate(() => [browsed, !!$('[data-section="recordings"]')]), [0, false]);
+    await page.close();
+  }
+});
+
+test("the mini card folded back: the live view stops", { skip }, async () => {
+  const page = await open({}, { tag: "doorbell-mini-card" });
+  await tap(page, ".zoom");
+  await live(page);
+  assert.equal(await page.evaluate(() => sessions.join()), RTC);
+  await tap(page, ".zoom");
+  await page.clock.runFor(100);
+  assert.equal(await page.evaluate(() => sessions.join()), `${RTC},-${RTC}`);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});

@@ -7,7 +7,7 @@ after(() => browser?.close());
 const RTC = "ha-web-rtc-player";
 
 test("the live stream goes on while the card is drawn again: a motion, a ring, a minute, a popup", { skip }, async () => {
-  const page = await open({ camera_view: "live" });
+  const page = await open({ camera_view: "live", hide_overlay: "open" });
   const read = () => page.evaluate(() => [sessions.length, $(".state")?.textContent, $(".line:last-child")?.textContent]);
   assert.deepEqual(await page.evaluate(() => sessions), [RTC], "WebRTC alone, one session");
   const before = await read();

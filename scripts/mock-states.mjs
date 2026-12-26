@@ -144,8 +144,23 @@ export const history = {
   "event.entrance_doorbell": [{ s: at(900), lu: sec(900) }, { s: at(180), lu: sec(180) }],
 };
 
+// The front door's recordings, in a folder per day: a video and its picture each. One ring of yesterday was not filmed.
+const CLIPS = {
+  "2026-11-13": ["07-12-05_07-12-35", "08-14-50_08-15-40", "09-20-00_09-20-25", "10-41-20_10-42-10"],
+  "2026-11-12": ["12-05-00_12-05-30", "18-29-50_18-30-45", "20-10-00_20-10-20"],
+};
+const browse = (id) => {
+  const day = id.split("/").at(-1);
+  if (!CLIPS[day]) return Object.keys(CLIPS).map((d) => ({ title: d, media_content_id: `${id}/${d}`, can_expand: true, can_play: false }));
+  const file = (name, kind) => ({ title: name, media_content_id: `${id}/${name}`, media_class: kind, media_content_type: kind === "image" ? "image/jpeg" : "video/mp4", can_expand: false, can_play: kind === "video" });
+  return CLIPS[day].flatMap((c) => [file(`${c}.mp4`, "video"), file(`${c.split("_")[0]}.jpg`, "image")]);
+};
+
 // Answers the card's WebSocket calls from the mock data.
 export const callWS = async (msg) => {
+  if (msg?.type === "camera/capabilities") return { frontend_stream_types: ["hls", "web_rtc"], two_way_audio: true };
+  if (msg?.type === "media_source/browse_media") return { children: browse(msg.media_content_id) };
+  if (msg?.type === "media_source/resolve_media") return { url: PICTURES.frontVisitor };
   if (msg?.type !== "history/history_during_period") return {};
   return Object.fromEntries((msg.entity_ids || []).map((id) => [id, history[id] || []]));
 };
@@ -157,6 +172,11 @@ export const callWS = async (msg) => {
 export const ringing = {
   "binary_sensor.front_door_visitor": { state: "on", last_changed: at(0.1), last_updated: at(0.1) },
   "camera.front_door_fluent": { attributes: { friendly_name: "Front door", entity_picture: PICTURES.frontVisitor } },
+};
+// A visitor at the door, on both streams of the camera.
+export const visitor = {
+  "camera.front_door_fluent": { attributes: { friendly_name: "Front door", entity_picture: PICTURES.frontVisitor, supported_features: 2 } },
+  "camera.front_door_clear": { attributes: { friendly_name: "Front door Clear", entity_picture: PICTURES.frontVisitor, supported_features: 2 } },
 };
 export const motion = {
   "event.gate_motion": { state: at(0.1), last_changed: at(0.1), last_updated: at(0.1) },

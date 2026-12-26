@@ -571,7 +571,7 @@ test("live view (#35): a tap on the snapshot opens it, hold to open opens the do
   // The camera's dialog as before when the card is told so.
   assert.match(html(mount(lib2.DoorbellCard, { ...FRONT, live_on_tap: false })), /class="cam[^"]*" role="button" tabindex="0" data-entity="camera\./);
   const card = mount(lib2.DoorbellCard, FRONT);
-  assert.match(html(card), /data-action="live" aria-pressed="false"/);
+  assert.match(html(card), /data-action="live" aria-label=/);
   assert.match(html(card), /class="glass play"/);
   lib2.window.customElements.define("ha-camera-stream", class { addEventListener() {} remove() {} });
   click(card, { action: "live" });
@@ -590,8 +590,8 @@ test("live view (#35): a tap on the snapshot opens it, hold to open opens the do
   press(card, holdEl("hold_open"));
   await new Promise((r) => setTimeout(r, 1100));
   eq(card.hass.calls[0], ["lock", "open", { entity_id: "lock.front_door" }]);
-  // Another tap: back to the snapshot.
-  click(card, { action: "live" });
+  // Its cross: back to the snapshot.
+  click(card, { action: "live_close" });
   await tick();
   assert.doesNotMatch(html(card), /data-stream=/);
 });

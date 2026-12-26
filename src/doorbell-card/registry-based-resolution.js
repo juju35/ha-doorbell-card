@@ -2,34 +2,11 @@
 // Registry-based resolution
 // ---------------------------------------------------------------------------
 import { DETECTION_RE, DOORBELL_RE, MESSAGE_RE, MOTION_RE, MUTE_RE, OPENER_RE, PERSON_FIRST_RE, PERSON_RE, PLATFORMS, SECONDARY_CAMERA_RE } from "./constants.js";
-import { domainOf, objectId } from "./helpers.js";
+import { dbGone, dbNative } from "./frigate.js";
+import { deviceSlugs, domainOf, roleKey } from "./helpers.js";
 
 export const _cache = new WeakMap();
 
-// Entity id form of a name, as Home Assistant writes it ("Front door" → front_door).
-export const slugify = (v) =>
-  String(v || "")
-    .normalize("NFKD")
-    .replace(/[\u0300-\u036f]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "_")
-    .replace(/^_+|_+$/g, "");
-
-// Entity id prefixes a device gives its entities: its names, slugified.
-export const deviceSlugs = (d) => [...new Set([d?.name_by_user, d?.name].map(slugify).filter(Boolean))];
-
-// The key an entity is recognized by: its translation key and its object id without the device's name, which would
-// otherwise lend every entity of a device called "Front door" or "Doorbell" the words door and doorbell.
-export const roleKey = (e, slugs = []) => {
-  let oid = objectId(e.entity_id);
-  for (const s of slugs) {
-    if (oid === s) oid = "";
-    else if (oid.startsWith(`${s}_`)) oid = oid.slice(s.length + 1);
-    else continue;
-    break;
-  }
-  return `${e.translation_key || ""} ${oid}`;
-};
 export const deviceClassOf = (hass, id) => hass.states?.[id]?.attributes?.device_class;
 
 // First entity of `list` that matches `test`, in the order of the list.
@@ -148,5 +125,26 @@ export const findDevice = (hass, config) => {
   for (const [role, opt] of Object.entries(ROLE_OPTIONS)) if (config[opt]) r[role] = config[opt];
   // A message entity set by hand replaces the device's message select as well, unless it is one.
   if (config.message_entity) r.message_select = domainOf(config.message_entity) === "select" ? config.message_entity : undefined;
-  return { dev: { ...dev, roles: r } };
+  return { dev: { ...dev, roles: withNative(hass, config, m, dev, r) } };
+};
+
+// A Frigate camera: what its device has not (the ring, the battery, the mute switch…) comes from its native camera's,
+// the doorbell itself, which plays in its place while Frigate is unavailable (`frigate`: the camera it stands for).
+// The native camera is `controls_from`, else the one of the device shown, else guessed from the area or the name: a
+// guess never brings a door to open.
+export const withNative = (hass, config, m, dev, r) => {
+  const own = config.controls_from === undefined && dev.roles.camera !== r.camera && hass.entities[dev.roles.camera] ? dev.roles.camera : null;
+  const native = dbNative(hass, r.camera, own ? { controls_from: own } : config);
+  if (!native) return r;
+  const gone = (id) => dbGone(hass.states?.[id]);
+  const more = m.all.get(hass.entities[native]?.device_id)?.roles ?? {};
+  const out = { ...r, native };
+  for (const [role, id] of Object.entries(more)) {
+    if (role === "camera" || (role === "opener" && !own && !config.controls_from)) continue;
+    if (!out[role]) out[role] = id;
+    // Gone with Frigate: the native camera's sensor takes over
+    else if (["doorbell", "motion", "person"].includes(role) && gone(out[role]) && !gone(id)) out[role] = id;
+  }
+  if (gone(r.camera) && !gone(native)) Object.assign(out, { frigate: r.camera, camera: native });
+  return out;
 };

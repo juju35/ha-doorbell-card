@@ -1,6 +1,8 @@
 // ---------------------------------------------------------------------------
 // Live player
 // ---------------------------------------------------------------------------
+import { dbFrigateFailed, dbFrigateForget } from "./frigate.js";
+
 // The <video> (or <img>) of Home Assistant's player, through its shadow roots (picture in picture).
 export const dbFindMedia = (root, selector) => {
   const stack = [root];
@@ -41,6 +43,14 @@ export class DbCameraStream extends HTMLElement {
     this._alone = new Set(); // entities whose HLS stopped during a trial: one session at a time
     this._tries = 0;
     this._player = null;
+    this._frigate = null;
+    dbFrigateForget();
+    this.addEventListener("db-frigate-failed", (ev) => {
+      ev.stopPropagation();
+      if (ev.target !== this._player || !this._frigate) return;
+      dbFrigateFailed.set(this._frigate.key, Date.now());
+      this._sync();
+    });
     this.addEventListener("streams", (ev) => {
       const none = ev.detail?.hasVideo === false;
       if (this._trial && ev.target === this._trial) {
@@ -77,6 +87,15 @@ export class DbCameraStream extends HTMLElement {
     if (v === this._obj) return;
     if (!v && this._obj) this._forget(this._obj.entity_id);
     this._obj = v;
+    this._sync();
+  }
+  // A Frigate source (dbFrigateSource), or null: Home Assistant's player.
+  get frigate() {
+    return this._frigate;
+  }
+  set frigate(v) {
+    if ((v?.key ?? null) === (this._frigate?.key ?? null)) return;
+    this._frigate = v ?? null;
     this._sync();
   }
   get hass() {
@@ -138,6 +157,7 @@ export class DbCameraStream extends HTMLElement {
     if (!this._hls.has(id) || this._hlsFailed.has(id) || this._alone.has(id)) this._failed.delete(id);
     this._hlsFailed.delete(id);
     this._tries = 0;
+    dbFrigateForget();
   }
 
   // Whether HLS plays alone, in place of a WebRTC that failed
@@ -237,6 +257,18 @@ export class DbCameraStream extends HTMLElement {
     const obj = this._obj;
     const id = obj?.entity_id;
     const live = !!id && (obj.attributes?.supported_features & DB_STREAM_FEATURE) !== 0;
+    const f = this._frigate;
+    if (live && f && !dbFrigateFailed.has(f.key)) {
+      const p = this._player;
+      if (p?.localName !== "db-frigate-player" || p.source.key !== f.key) {
+        const player = document.createElement("db-frigate-player");
+        player.source = f;
+        const still = obj.attributes?.entity_picture;
+        if (still) player.posterUrl = this._hass?.hassUrl ? this._hass.hassUrl(still) : still;
+        this._use(player);
+      }
+      return;
+    }
     const rtc = live && !this._failed.has(id) ? this._webRtc(id) : false;
     if (rtc === undefined) {
       this._use(null); // nothing until the camera says what it offers: no HLS session for nothing
@@ -284,36 +316,38 @@ export class DbCameraStream extends HTMLElement {
 }
 if (!customElements.get("db-camera-stream")) customElements.define("db-camera-stream", DbCameraStream);
 
-// The card is drawn again around its live stream (`keep`): taken out of the page, even for an instant, a player closes
-// its session and starts another. Every element between the root and the stream stays, with its new attributes; all the
-// others are the new ones. False when the page has no place for this stream any more: nothing is touched.
-export const DB_KEPT_ATTRIBUTES = ["popover", "idle", "locked", "zoomed", "zoom-ease"];
-export const dbFillAround = (root, html, keep) => {
+// The card is drawn again around what plays (`data-keep`: the live stream, the recordings): taken out of the page, even
+// for an instant, a player closes its session and starts another. These elements and those around them stay, with
+// their new attributes; all the others are the new ones. False when the new page has none of them, or has them in
+// another shape: nothing is touched.
+export const DB_KEPT_ATTRIBUTES = ["popover", "idle", "locked", "zoomed", "zoom-ease", "style"];
+export const dbFillAround = (root, html) => {
   const next = document.createElement("template");
   next.innerHTML = html;
-  const from = keep.parentNode;
-  const to = next.content.querySelector("[data-stream]");
-  if (!from || !to || from.dataset.stream !== to.dataset.stream) return false;
-  const path = (n, top) => {
-    const up = [];
-    for (let x = n; x && x !== top; x = x.parentNode) up.unshift(x);
-    return up;
+  const names = (el) => [...(el.dataset?.keep ? [el] : []), ...(el.querySelectorAll?.("[data-keep]") ?? [])].map((n) => n.dataset.keep);
+  const now = new Set(names(next.content));
+  const both = new Set(names(root).filter((k) => now.has(k)));
+  if (!both.size) return false;
+  const kept = (el) => names(el).filter((k) => both.has(k)).join("|");
+  const plan = [];
+  const match = (old, fresh) => {
+    const [olds, news] = [[...old.children].filter(kept), [...fresh.children].filter(kept)];
+    plan.push([old, fresh, olds, news]);
+    return olds.length === news.length && olds.every((o, i) => o.localName === news[i].localName && kept(o) === kept(news[i]) && (o.dataset.keep || match(o, news[i])));
   };
-  const [olds, news] = [path(from, root), path(to, next.content)];
-  if (olds.length !== news.length || olds.some((o, i) => o.localName !== news[i].localName)) return false;
-  let [old, now] = [root, next.content];
-  olds.forEach((o, i) => {
-    const n = news[i];
-    for (const c of [...old.childNodes]) if (c !== o) c.remove();
-    let before = true;
-    for (const c of [...now.childNodes]) {
-      if (c === n) before = false;
-      else if (before) old.insertBefore(c, o);
-      else old.append(c);
+  if (!match(root, next.content)) return false;
+  for (const [old, fresh, olds, news] of plan) {
+    for (const c of [...old.childNodes]) if (!olds.includes(c)) c.remove();
+    let i = 0;
+    for (const c of [...fresh.childNodes]) {
+      if (c !== news[i]) {
+        old.insertBefore(c, olds[i] ?? null);
+        continue;
+      }
+      const o = olds[i++];
+      for (const { name } of [...o.attributes]) if (!c.hasAttribute(name) && !DB_KEPT_ATTRIBUTES.includes(name)) o.removeAttribute(name);
+      for (const { name, value } of c.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
     }
-    for (const { name } of [...o.attributes]) if (!n.hasAttribute(name) && !DB_KEPT_ATTRIBUTES.includes(name)) o.removeAttribute(name);
-    for (const { name, value } of n.attributes) if (o.getAttribute(name) !== value) o.setAttribute(name, value);
-    [old, now] = [o, n];
-  });
+  }
   return true;
 };

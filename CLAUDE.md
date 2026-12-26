@@ -89,6 +89,24 @@ No capture that serves no purpose: every file in `screenshots/` is shown in the 
   uses** (README marks them "both"); complex options (lists/objects) stay **YAML-only**,
   flagged in the README.
 
+## Camera features and fixes — five repos, one behavior
+**ha-camera**, **ha-baby-monitor-card**, **ha-second-home**, **ha-security-panel** and **ha-doorbell-card** each have their own camera view, and they must behave alike.
+Any feature or bug fix on the camera view (streams, fullscreen, zoom, controls over the image, gestures, pan & tilt, sound,
+picture in picture, recordings timeline) made in one of them is carried over to the other four **in the same session, without being asked**:
+- **ha-camera**: the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt — `src/home-camera-card/` (`card.js`, `tile-zoom.js`, `tile-idle.js`, `player-popup.js`, `recordings.js`, `recordings-source.js`)
+- **ha-baby-monitor-card**: one camera, live, with fullscreen and pan / tilt; the camera's own quality select, or Frigate's sub-stream — `src/baby-monitor-card.js`, `src/shared/video-zoom.js`, `src/shared/video-idle.js`, `src/shared/recordings.js`, `src/shared/recordings-source.js`
+- **ha-second-home**: the cameras of the panel's Security card: still pictures refreshed every 10 s, a Live button on the big one for the Frigate cameras, no fullscreen (Home Assistant's dialog plays the others) — `src/second-home-panel/` (`camera-zoom.js`, `camera-frigate.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-source.js`)
+- **ha-security-panel**: the cameras of the panel's overview and Cameras tab: live streams, fullscreen, pan & tilt, copied from ha-camera — `src/security-panel/camera/` (`wall.js`, `zoom.js`, `styles.js`, `entity-discovery.js`, `frigate.js`)
+- **ha-doorbell-card** (this repo): the doorbell's camera, live after a tap or always, with fullscreen, Hold to talk and Hold to open, a ring's recording; no pan & tilt nor siren — `src/doorbell-card/` (`camera-view.js`, `camera-styles.js`, `live-player.js`, `camera-streams.js`, `frigate.js`, `video-zoom.js`, `video-idle.js`, `recordings.js`, `recordings-source.js`, `ring-clips.js`)
+
+1. Before coding, look for the same code or the same bug in the other four (attach or clone `juju35/<repo>` when it is missing).
+2. Port what makes sense there, adapted to what the repo has: same option names, defaults, gestures and wording. The code is
+   **copied, not shared** (the repos stay independent), with the repo's own prefix.
+3. One branch and one PR per repo, each with its own version, CHANGELOG entry, tests, translations and README. The ported PRs
+   refer to the original issue in full (`juju35/ha-camera#149`), so that it is not closed by the wrong repo.
+4. Something that cannot apply (no live stream, no fullscreen…) is not forced in: say so, and why, in the original PR.
+5. The original issue is closed by its own repo's PR; the reply to the reporter lists the versions of the five repos.
+
 ## Conventions
 - Prefer YAML over UI configuration; keep configurations minimal; test iteratively.
 - Keep `ha-*` repos **independent**: no shared/factored code across repos — duplication is fine.

@@ -5,6 +5,7 @@ import { copyFileSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { fileURLToPath } from "node:url";
+import * as icons from "@mdi/js";
 import { chromium } from "playwright";
 import { callWS, devices, entities, NOW, states } from "./mock-states.mjs";
 import { unchanged } from "./pixels.mjs";
@@ -56,6 +57,38 @@ const HA_CARD = `customElements.define("ha-card", class extends HTMLElement {
   }
 });`;
 
+// Stand-ins for Home Assistant's players (the camera's picture, as if it played) and icons, on a page seen over HTTPS
+// for the microphone; no fullscreen of the browser's own, as on an iPhone: the capture is the page.
+const PLAYERS = `customElements.define("ha-camera-stream", class extends HTMLElement {});
+customElements.define("ha-web-rtc-player", class extends HTMLElement {
+  connectedCallback() {
+    this.innerHTML = "<img alt=''>";
+    this.firstChild.src = this.posterUrl;
+    this.fitMode = this._fit;
+  }
+  set fitMode(v) {
+    this._fit = v;
+    if (this.firstChild) this.firstChild.style.cssText = "position:absolute;inset:0;margin:auto;width:100%;" + (v === "contain" ? "max-height:100%;aspect-ratio:16/9" : "height:100%");
+  }
+  get fitMode() { return this._fit; }
+  async toggleMicrophone() {}
+});
+Element.prototype.requestFullscreen = undefined;
+Object.defineProperty(window, "isSecureContext", { value: true });
+Object.defineProperty(document, "pictureInPictureEnabled", { value: true });`;
+const HA_ICON = `customElements.define("ha-icon", class extends HTMLElement {
+  static observedAttributes = ["icon"];
+  attributeChangedCallback() { this.draw(); }
+  connectedCallback() { this.draw(); }
+  draw() {
+    this.style.cssText = "display:inline-flex;width:var(--mdc-icon-size,24px);height:var(--mdc-icon-size,24px)";
+    this.innerHTML = '<svg viewBox="0 0 24 24" style="width:100%;height:100%;fill:currentColor"><path d="' + (window.mdi[this.getAttribute("icon")] || "") + '"/></svg>';
+  }
+});`;
+// The icons the recordings use, by their Home Assistant name.
+const recordings = readFileSync(`${root}src/doorbell-card/recordings.js`, "utf8");
+const MDI = Object.fromEntries([...new Set(recordings.match(/mdi:[a-z-]+/g))].map((n) => [n, icons[n.replace(/[:-](.)/g, (_, c) => c.toUpperCase())]]));
+
 const page_html = (theme, width) => `<!doctype html><html><head><meta charset="utf-8">
 <style>
   :root { ${Object.entries(THEMES[theme]).map(([k, v]) => `${k}:${v};`).join("")} }
@@ -66,8 +99,8 @@ const page_html = (theme, width) => `<!doctype html><html><head><meta charset="u
 // Opens a card on a fresh page (its script declares top-level names, which cannot be evaluated twice in one page)
 // and mounts it with the mock hass; `overrides` patch the mock states for this shot only. The page clock is frozen
 // at the mock data's NOW, in UTC, so that "5 minutes ago" and the ringing time read the same on every run.
-async function openCard(browser, { file, type, config, theme, width, overrides }) {
-  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: { width: 1000, height: 2000 }, timezoneId: "UTC", locale: "en-US" });
+async function openCard(browser, { file, type, config, theme, width, overrides, viewport }) {
+  const page = await browser.newPage({ deviceScaleFactor: 2, viewport: viewport ? { width: viewport[0], height: viewport[1] } : { width: 1000, height: 2000 }, timezoneId: "UTC", locale: "en-US" });
   await page.clock.setFixedTime(new Date(NOW));
   page.on("pageerror", (err) => {
     console.error(`pageerror (${file}): ${err.message}`);
@@ -75,6 +108,7 @@ async function openCard(browser, { file, type, config, theme, width, overrides }
   });
   await page.setContent(page_html(theme, width));
   await page.addScriptTag({ content: HA_CARD });
+  await page.addScriptTag({ content: `window.mdi = ${JSON.stringify(MDI)};${HA_ICON}${PLAYERS}` });
   await page.addScriptTag({ content: cardJs });
   await page.addScriptTag({ content: `window.inlinePictures = ${inlinePictures};` });
   await page.exposeFunction("mockCallWS", (msg) => callWS(msg));
@@ -85,7 +119,7 @@ async function openCard(browser, { file, type, config, theme, width, overrides }
       el.setConfig({ type: `custom:${type}`, ...config });
       el.hass = {
         states, entities, devices, language: "en", locale: { language: "en" }, themes: { darkMode: theme === "dark" }, callService: () => {},
-        callWS: (msg) => window.mockCallWS(msg),
+        callWS: (msg) => window.mockCallWS(msg), config: { time_zone: "UTC" }, user: { is_admin: true },
       };
       document.getElementById("root").appendChild(el);
     },
@@ -155,7 +189,8 @@ for (const s of shots) {
   const box = await page.locator("#root").boundingBox();
   await page.screenshot({
     path: join(work, `${s.file}.png`),
-    clip: { x: 0, y: 0, width: s.width + 32, height: Math.ceil(box.height) + 32 },
+    // `viewport`: the whole page (fullscreen), else the card alone
+    ...(s.viewport ? {} : { clip: { x: 0, y: 0, width: s.width + 32, height: Math.ceil(box.height) + 32 } }),
     animations: "disabled",
   });
   keep(join(work, `${s.file}.png`), `${s.file}.png`);

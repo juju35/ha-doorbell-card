@@ -1,6 +1,7 @@
 // ---------------------------------------------------------------------------
 // Styles
 // ---------------------------------------------------------------------------
+import { CAMERA_STYLE, SEG_STYLE } from "./camera-styles.js";
 import { SCENE_STYLES } from "./scene-banner.js";
 
 export const BASE_STYLE = `
@@ -25,7 +26,7 @@ export const BASE_STYLE = `
   .active { --c: var(--db-active); } .ringing { --c: var(--db-accent); }
   /* Texts in a state color are mixed with the text color: tinted, and readable at 4.5:1 in both themes. */
   .ok, .warn, .crit, .idle, .active, .ringing { --ink: color-mix(in srgb, var(--c) 45%, var(--primary-text-color, #212121)); }
-  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--db-ok)); flex: none; display: inline-block; }
+${SEG_STYLE}  .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--c, var(--db-ok)); flex: none; display: inline-block; }
   .chip { display: inline-flex; align-items: center; gap: 4px; padding: 1px 8px; border-radius: 12px; font-size: 11px; font-weight: 500; white-space: nowrap;
           background: color-mix(in srgb, var(--c, var(--db-ok)) 15%, transparent); color: color-mix(in srgb, var(--c, var(--db-ok)) 55%, var(--primary-text-color));
           flex: 0 1 auto; min-width: 0; max-width: 51%; overflow: hidden; box-sizing: border-box; }
@@ -124,37 +125,15 @@ export const FULL_STYLE = `
   .glass { display: inline-flex; align-items: center; gap: 5px; padding: 3px 9px; border-radius: 12px; font-size: 11px; font-weight: 500; color: #fff;
            background: rgba(0,0,0,.38); border: 1px solid rgba(255,255,255,.18); -webkit-backdrop-filter: blur(8px); backdrop-filter: blur(8px); }
   .glass .icon { width: 14px; height: 14px; }
-  .cam .badge { position: absolute; right: 8px; bottom: 8px; }
   .cam .badge .dot { background: #ff5252; }
   .cam .live .dot { animation: db-blink 1.5s step-end infinite; }
   @keyframes db-blink { 50% { opacity: .2; } }
-  .cam .det { position: absolute; top: 8px; left: 8px; }
   .cam .det .icon { color: var(--c); }
-  .cam .banner { position: absolute; left: 50%; bottom: 10px; transform: translateX(-50%); font-size: 13px; padding: 5px 12px; max-width: calc(100% - 24px); box-sizing: border-box; }
-  .cam .banner span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .cam .banner .icon { color: #ffb74d; animation: db-shake 1s ease-in-out infinite; transform-origin: 50% 12%; }
-  /* The live view opened by a tap (#35): a play mark on the snapshot; live, two smoked-glass buttons held down. */
+  /* The live view opened by a tap (#35): a play mark on the snapshot. */
   .cam .play { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); width: 46px; height: 46px; padding: 0;
                justify-content: center; border-radius: 50%; }
   .cam .play .icon { width: 24px; height: 24px; }
-  .cam.with-controls .badge { bottom: auto; top: 8px; }
-  .cam.with-controls .banner { bottom: auto; top: 8px; }
-  .live-controls { position: absolute; left: 8px; right: 8px; bottom: 8px; display: flex; justify-content: space-between; gap: 8px; pointer-events: none; }
-  .live-controls .hold { pointer-events: auto; position: relative; overflow: hidden; font: inherit; font-size: 13px; font-weight: 500; padding: 6px 12px;
-                         border-radius: 18px; cursor: pointer; touch-action: none; user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
-  .live-controls .hold .icon { width: 18px; height: 18px; }
-  .live-controls .open { margin-left: auto; }
-  .live-controls .open .icon { color: #ffb74d; }
-  .live-controls .hold.disabled { opacity: .5; cursor: default; }
-  .live-controls .hold.busy .icon { animation: db-blink 1s step-end infinite; }
-  /* Talking: the microphone in red. Held to open: a ring fills around the button in HOLD_OPEN_MS. */
-  .live-controls .talk.on { border-color: rgba(255,82,82,.8); }
-  .live-controls .talk.on .icon, .live-controls .talk.held .icon { color: #ff5252; }
-  .live-controls .open::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-                                box-shadow: inset 0 0 0 2px #ffb74d; clip-path: inset(0 100% 0 0); }
-  .live-controls .open.held::after { animation: db-fill var(--hold, 1s) linear forwards; }
-  @keyframes db-fill { to { clip-path: inset(0 0 0 0); } }
-  .hero { display: flex; gap: 12px; align-items: center; min-width: 0; }
+${CAMERA_STYLE}  .hero { display: flex; gap: 12px; align-items: center; min-width: 0; }
   .hero .picture { width: 72px; height: 112px; }
   .hero .picture img { filter: drop-shadow(0 4px 8px rgba(0,0,0,.18)); }
   .info { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 6px; }
