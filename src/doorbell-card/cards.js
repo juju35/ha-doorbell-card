@@ -527,6 +527,28 @@ export class DoorbellBase extends HTMLElement {
     fitScene(this.shadowRoot, ".db-text :is(.name, .sub, .chip)", 0.4);
   }
 
+  // Writes the card, the same <ha-card> from one draw to the next: a new one stays empty until its own first render, a
+  // moment later, and measuring the status pill or giving the focus back in between would lay the page out without the
+  // card, which moves its scroll position.
+  _fill(html) {
+    const root = this.shadowRoot;
+    const card = root.querySelector("ha-card");
+    const next = card && document.createElement("template");
+    if (next) next.innerHTML = html;
+    const fresh = next?.content.querySelector("ha-card");
+    if (!fresh) {
+      root.innerHTML = html;
+      return;
+    }
+    for (const { name } of [...card.attributes]) card.removeAttribute(name);
+    for (const { name, value } of fresh.attributes) card.setAttribute(name, value);
+    card.replaceChildren(...fresh.childNodes);
+    const nodes = [...next.content.childNodes];
+    for (const node of [...root.childNodes]) if (node !== card) node.remove();
+    card.before(...nodes.slice(0, nodes.indexOf(fresh)));
+    card.after(...nodes.slice(nodes.indexOf(fresh) + 1));
+  }
+
   _update() {
     if (!this._hass || !this._config) return;
     // Held back under a press (see the constructor): drawn once released.
@@ -541,7 +563,7 @@ export class DoorbellBase extends HTMLElement {
     if (html !== this._html) {
       const kept = this._popup || this._byPointer ? null : this._focusedSpot();
       this._html = html;
-      this.shadowRoot.innerHTML = html;
+      this._fill(html);
       this._fitPill();
       this._placeImages();
       this._placeCamera();
