@@ -134,7 +134,7 @@ test("auto_hide: shown while the dashboard is edited, in the editor's preview an
   assert.notEqual(picked.hidden, true);
 });
 
-test("auto_hide: hidden, the popup closes, the live view stops and the mini card folds back", async () => {
+test("auto_hide: it waits for the live view opened by a tap; hidden, the popup closes and the mini card folds back", async () => {
   const card = mount(lib.DoorbellCard, { ...FRONT, auto_hide: true, auto_hide_duration: 10 });
   lib.window.customElements.define("ha-camera-stream", class { addEventListener() {} remove() {} });
   card.hass = makeHass({ "binary_sensor.front_door_motion": { state: "on", last_changed: iso() } });
@@ -143,10 +143,12 @@ test("auto_hide: hidden, the popup closes, the live view stops and the mini card
   assert.match(card.shadowRoot.innerHTML, /class="modal"/);
   card.hass = makeHass();
   sec(11);
+  assert.notEqual(card.hidden, true, "watched");
+  card._liveFor = null;
+  card.hass = makeHass();
   assert.equal(card.hidden, true);
   assert.equal(card._popup, null);
   assert.doesNotMatch(card.shadowRoot.innerHTML, /class="modal"/);
-  assert.equal(card._liveFor, null);
   const mini = mount(lib.DoorbellMiniCard, { ...FRONT, auto_hide: true, auto_hide_duration: 10 }, makeHass({ "binary_sensor.front_door_motion": { state: "on", last_changed: iso() } }));
   mini._setZoom(true);
   assert.equal(mini.getCardSize(), 9);

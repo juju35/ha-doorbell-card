@@ -1,7 +1,7 @@
 // The README screenshots (PNG) and animations (GIF) rendered by scripts/screenshots.mjs.
 // Every capture has a twin in the other theme ("-dark" for a light capture, "-light" for a dark one)
 // that shows exactly the same state: only the theme differs (checked by test/screenshots.test.mjs).
-import { ENTRANCE, FRONT, GATE, motion, PORCH, person, ringing } from "./mock-states.mjs";
+import { ENTRANCE, FRONT, GATE, motion, PORCH, person, ringing, visitor } from "./mock-states.mjs";
 
 const twins = (file, theme, rest) => [
   { file, theme, ...rest },
@@ -16,6 +16,10 @@ export const shots = [
   // The confirmation before opening and the quick messages, at the top of the card.
   ...twins("card-open", "light", { type: "doorbell-card", width: 460, config: FRONT, clicks: ['[data-action="open"]'] }),
   ...twins("card-messages", "dark", { type: "doorbell-card", width: 460, config: FRONT, clicks: ['[data-action="messages"]'] }),
+  // The live view on the card, then in fullscreen on a phone; the recordings, with the rings that were filmed.
+  ...twins("card-live", "light", { type: "doorbell-card", width: 460, config: FRONT, overrides: visitor, clicks: [".cam"] }),
+  ...twins("card-fullscreen", "light", { type: "doorbell-card", width: 390, viewport: [390, 760], config: FRONT, overrides: visitor, clicks: [".cam", '[data-action="full"]'] }),
+  ...twins("card-recordings", "light", { type: "doorbell-card", width: 460, config: { ...FRONT, recordings: "/media/door" }, clicks: ['[data-section="recordings"]'] }),
   ...twins("mini-card", "light", { type: "doorbell-mini-card", width: 380, config: FRONT }),
   ...twins("mini-card-gate", "dark", { type: "doorbell-mini-card", width: 380, config: GATE }),
   ...twins("mini-card-zoom", "light", { type: "doorbell-mini-card", width: 460, config: FRONT, clicks: [".zoom"] }),

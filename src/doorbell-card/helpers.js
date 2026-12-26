@@ -133,3 +133,29 @@ export const freshUrl = (url, stamp) => {
   if (!url || String(url).startsWith("data:")) return url;
   return `${url}${url.includes("?") ? "&" : "?"}_ts=${stamp}`;
 };
+
+// Entity id form of a name, as Home Assistant writes it ("Front door" → front_door).
+export const slugify = (v) =>
+  String(v || "")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "");
+
+// Entity id prefixes a device gives its entities: its names, slugified.
+export const deviceSlugs = (d) => [...new Set([d?.name_by_user, d?.name].map(slugify).filter(Boolean))];
+
+// The key an entity is recognized by: its translation key and its object id without the device's name, which would
+// otherwise lend every entity of a device called "Front door" or "Doorbell" the words door and doorbell.
+export const roleKey = (e, slugs = []) => {
+  let oid = objectId(e.entity_id);
+  for (const s of slugs) {
+    if (oid === s) oid = "";
+    else if (oid.startsWith(`${s}_`)) oid = oid.slice(s.length + 1);
+    else continue;
+    break;
+  }
+  return `${e.translation_key || ""} ${oid}`;
+};
+export const slugsKey = (e, device) => roleKey(e, deviceSlugs(device));

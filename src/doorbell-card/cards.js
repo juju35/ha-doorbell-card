@@ -3,21 +3,25 @@
 // ---------------------------------------------------------------------------
 import { porchScene } from "./scene-porch.js";
 import { bannerScene, fitScene, markAt } from "./scene-banner.js";
-import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, SOUND_RE } from "./constants.js";
+import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_LEAVE_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, PICTURE_MAX_MS, SOUND_RE } from "./constants.js";
 import { BRAND_FINISH, DATA_IMGS, FINISHES, imgTag, pictureUri } from "./picture.js";
-import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, durationSeconds, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
-import { findDevice, resolve, roleKey } from "./registry-based-resolution.js";
+import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, durationSeconds, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, roleKey, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
+import { cameraStreams } from "./camera-streams.js";
+import { CameraView, DB_OVERLAY } from "./camera-view.js";
+import { dbFillAround } from "./live-player.js";
+import { findDevice, resolve } from "./registry-based-resolution.js";
 import { BANNER_STYLE, BASE_STYLE, DIALOG_STYLE, FOCUS_SELECTOR, FULL_STYLE, MINI_STYLE, focusKey, isNight, isOutside, textWidth, watchOutside } from "./styles.js";
 
 export const _dbUid = 0;
 
-export class DoorbellBase extends HTMLElement {
+export class DoorbellBase extends CameraView(HTMLElement) {
   constructor() {
     super();
     this.attachShadow({ mode: "open" });
     this._html = "";
     this._captures = [];
     this._stamp = 0;
+    this._bare = new Set();
     // No rewrite of the card between a press and its click: Home Assistant updates the card several times a second,
     // and a rewrite under the pointer replaces the element pressed, so that the click lands on the card itself and
     // does nothing. The update held back is drawn once released: by the click (registered before the card's own
@@ -67,7 +71,10 @@ export class DoorbellBase extends HTMLElement {
     });
     // Escape closes the popup (as Cancel), listened on the window while it is open.
     this._onKey = (ev) => {
-      if (ev.key !== "Escape" || !this._popup) return;
+      if (ev.key !== "Escape" || !this._popup) {
+        if (ev.key === "Escape" && this._pseudo) this._toggleFull(false);
+        return;
+      }
       ev.stopPropagation();
       this._closePopup();
     };
@@ -96,7 +103,7 @@ export class DoorbellBase extends HTMLElement {
     if (!h || !this._config) return null;
     const { dev } = findDevice(h, this._config);
     if (!dev) return null;
-    const ids = [...Object.values(dev.roles), this._config.tts_entity];
+    const ids = [...Object.values(dev.roles), this._config.tts_entity, ...Object.values(cameraStreams(h, dev.roles.camera) ?? {})];
     const last = this._lastVisit(dev);
     return [
       h.entities,
@@ -117,12 +124,16 @@ export class DoorbellBase extends HTMLElement {
     this._outside ??= watchOutside(
       (ev) => isOutside(this, ev),
       () => {
-        if (!this._toggled?.size && !this._popup && !this._liveFor) return;
+        // Its picture in picture is watched over the page: the live view stays while its window is open.
+        const live = this._liveFor && !this._full && !this._pipOn();
+        if (!this._toggled?.size && !this._popup && !live && !this._replay) return;
         this._toggled = new Map();
+        this._replay = null;
         // The live view opened by a tap goes back to the snapshot.
-        if (this._liveFor) this._setLive(null, false);
+        if (live) this._setLive(null, false);
         if (this._popup) this._closePopup();
         else this._update();
+        this._stayOver();
       },
     );
     this._outside.on();
@@ -139,13 +150,28 @@ export class DoorbellBase extends HTMLElement {
       this._pillResize.observe(this);
     }
     document.fonts?.ready?.then(() => this._fitPill());
-    if (this._popup) window.addEventListener("keydown", this._onKey);
+    window.addEventListener("keydown", this._onKey);
+    this._onFullChange ??= () => {
+      if (this._full && !this._pseudo && !document.fullscreenElement) this._toggleFull(false);
+    };
+    document.addEventListener("fullscreenchange", this._onFullChange);
     this._onVisibility ??= () => this._syncCamera();
     document.addEventListener("visibilitychange", this._onVisibility);
     if (typeof IntersectionObserver === "function") {
       this._observer ??= new IntersectionObserver((entries) => {
-        this._offscreen = !entries.at(-1).isIntersecting;
-        this._syncCamera();
+        const out = !entries.at(-1).isIntersecting;
+        clearTimeout(this._leaveTimer);
+        // Out of sight, nobody holds the button any more; the stream waits a little for the card to come back. (In
+        // fullscreen, the page under the picture closes up: it says nothing of what is seen.)
+        if (out && !this._full) this._holdEnd();
+        const set = () => {
+          this._offscreen = out;
+          this._syncCamera();
+          // The recordings of the rings are read once the card is seen
+          if (!out && !this._clips && this._hass) this._redraw();
+        };
+        if (out && this._stream) this._leaveTimer = setTimeout(set, LIVE_LEAVE_MS);
+        else set();
       });
       this._observer.observe(this);
     }
@@ -190,15 +216,17 @@ export class DoorbellBase extends HTMLElement {
     this._observer?.disconnect();
     this._holdEnd();
     this._stopTalk();
-    clearTimeout(this._liveTimer);
-    this._liveFor = null;
-    this._stream?.remove();
+    document.removeEventListener("fullscreenchange", this._onFullChange);
+    this._leaveView();
   }
 
   setConfig(config) {
     if (!config) throw new Error("Invalid configuration");
     if (config.messages !== undefined && !Array.isArray(config.messages)) throw new Error("messages must be a list");
     this._config = { ...config };
+    // hide_overlay: what is left out of the live view (an entry or a list)
+    this._bare = new Set([].concat(config.hide_overlay || []).filter((k) => DB_OVERLAY.includes(k)));
+    this._talkFor = this._clips = undefined;
     this.toggleAttribute?.("hide-title", config.show_title === false);
     this.toggleAttribute?.("hide-subtitle", config.show_subtitle === false);
     this._html = "";
@@ -297,7 +325,7 @@ export class DoorbellBase extends HTMLElement {
       hide = left <= 0 && this._canAutoHide();
       if (left > 0 && Number.isFinite(left)) this._autoHideTimer = setTimeout(() => this._syncAutoHide(), left + 50);
     }
-    this._setHidden(hide);
+    this._setHidden(hide && !this._inUse());
   }
 
   // Hides the host and tells Lovelace (card-visibility-changed): hui-card reads the `hidden` property and drops the
@@ -413,8 +441,9 @@ export class DoorbellBase extends HTMLElement {
     if (!dev?.roles.doorbell) return;
     const at = lastOn(this._s(dev.roles.doorbell));
     const key = `${dev.roles.doorbell}|${at}`;
-    if (this._seenRing === undefined) {
-      // First look: a ring from before the card was shown is not a new one.
+    if (this._seenRing === undefined || this._seenRingOf !== dev.roles.doorbell) {
+      // First look (or another sensor, the native camera's while Frigate is unavailable): a ring from before is not a new one.
+      this._seenRingOf = dev.roles.doorbell;
       this._seenRing = key;
     } else if (at && key !== this._seenRing) {
       this._seenRing = key;
@@ -524,7 +553,7 @@ export class DoorbellBase extends HTMLElement {
       const room = avail;
       if (out || widths.some((w) => w > room + 0.01)) t.classList.add("pill-dot");
     }
-    fitScene(this.shadowRoot, ".db-text :is(.name, .sub, .chip)", 0.4);
+    fitScene(this.shadowRoot, ".db-text :is(.name, .sub, .seg, .chip)", 0.4);
   }
 
   // Writes the card, the same <ha-card> from one draw to the next: a new one stays empty until its own first render, a
@@ -563,7 +592,9 @@ export class DoorbellBase extends HTMLElement {
     if (html !== this._html) {
       const kept = this._popup || this._byPointer ? null : this._focusedSpot();
       this._html = html;
-      this._fill(html);
+      // The live stream and the recordings stay in the page while the rest is drawn again around them.
+      const plays = this._stream?.parentNode || this._recs || this._replayer;
+      if (!(plays && dbFillAround(this.shadowRoot, html))) this._fill(html);
       this._fitPill();
       this._placeImages();
       this._placeCamera();
@@ -572,6 +603,14 @@ export class DoorbellBase extends HTMLElement {
       if (this._popup) this.shadowRoot.querySelector(".modal")?.focus({ preventScroll: true });
     }
     this._syncCamera();
+    this._syncRecs();
+    // The live view gone under the fullscreen (the camera unavailable, another device): back to the card.
+    if (this._full && !this.shadowRoot.querySelector(".cam.full") && !this._closing) {
+      this._closing = true;
+      this._toggleFull(false).finally(() => {
+        this._closing = false;
+      });
+    }
   }
 
   _focusedSpot() {
@@ -632,12 +671,13 @@ export class DoorbellBase extends HTMLElement {
   }
 
   _titles(dev, status, sub) {
+    const seg = this._headSeg(dev);
     return `<div class="titles">
           <div class="title-row">
             <div class="name">${esc(this._config.title || dev.name)}</div>
             ${this._chip(status)}
           </div>
-          ${sub ? `<div class="sub">${esc(sub)}</div>` : ""}
+          ${seg ? `<div class="srow">${seg}${sub ? `<div class="sub">${esc(sub)}</div>` : ""}</div>` : sub ? `<div class="sub">${esc(sub)}</div>` : ""}
         </div>`;
   }
 
@@ -704,89 +744,6 @@ export class DoorbellBase extends HTMLElement {
     }
   }
 
-  // Camera picture: a persistent <img> (or live stream element) moved into every render, see _placeCamera.
-  _cameraSlot(dev) {
-    const s = this._s(dev.roles.camera);
-    if (!valid(s) && !s?.attributes?.entity_picture) return `<div class="none">${svgIcon(ICONS.video_off)}<span>${esc(this._t("camera_unavailable"))}</span></div>`;
-    const live = this._liveView(dev);
-    return live ? `<div class="stream" data-stream="${esc(dev.roles.camera)}"></div>` : `<img data-cam="${esc(dev.roles.camera)}" alt="${esc(s.attributes?.friendly_name || "")}">`;
-  }
-
-  _liveView(dev) {
-    if (!dev.roles.camera || !customElements.get("ha-camera-stream")) return false;
-    return this._config.camera_view === "live" || this._liveFor === dev.roles.camera;
-  }
-
-  // A tap on the snapshot opens the live view (#35), unless the camera is always live or `live_on_tap: false`.
-  _tapLive(dev) {
-    return this._config.camera_view !== "live" && this._config.live_on_tap !== false && valid(this._s(dev.roles.camera));
-  }
-
-  // The live view, opened (or closed) by a tap on the camera: back to the snapshot after LIVE_MAX_MS, a click
-  // elsewhere on the page, or another tap. Home Assistant's player is loaded first when no card loaded it yet;
-  // without it, the camera's dialog opens as before.
-  async _setLive(dev, on) {
-    clearTimeout(this._liveTimer);
-    if (on) {
-      const id = dev.roles.camera;
-      if (!(await this._ensurePlayer(id))) return this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: id }, bubbles: true, composed: true }));
-      this._liveFor = id;
-      this._liveTimer = setTimeout(() => this._setLive(null, false), LIVE_MAX_MS);
-    } else {
-      this._holdEnd();
-      this._stopTalk();
-      this._liveFor = null;
-    }
-    this._lastDeps = null;
-    this._update();
-  }
-
-  async _ensurePlayer(id) {
-    if (customElements.get("ha-camera-stream")) return true;
-    try {
-      const helpers = await window.loadCardHelpers?.();
-      helpers?.createCardElement?.({ type: "picture-entity", entity: id, camera_view: "live" });
-    } catch {
-      // No helpers: the dialog opens instead.
-    }
-    return Promise.race([customElements.whenDefined("ha-camera-stream").then(() => true), new Promise((r) => setTimeout(() => r(false), 2000))]);
-  }
-
-  // Home Assistant's own two-way audio (#35): its player has a microphone and the camera says it can take one over
-  // WebRTC (camera/capabilities), on an HTTPS page. Asked once per camera, the button shows only then.
-  async _checkTalk(id) {
-    if (this._talkFor === id) return;
-    this._talkFor = id;
-    this._talkOk = false;
-    const Player = customElements.get("ha-camera-stream");
-    if (typeof Player?.prototype?.toggleMicrophone !== "function" || !window.isSecureContext) return;
-    let cap = null;
-    try {
-      cap = await Promise.race([this._hass.callWS({ type: "camera/capabilities", entity_id: id }), new Promise((r) => setTimeout(() => r(null), 2500))]);
-    } catch {
-      cap = null;
-    }
-    if (this._talkFor !== id) return;
-    this._talkOk = cap?.two_way_audio === true && (cap.frontend_stream_types || []).includes("web_rtc");
-    if (!this._talkOk) return;
-    this._lastDeps = null;
-    this._update();
-  }
-
-  _micOn() {
-    const st = this._mic?.microphoneState;
-    return st === "on" || st === "connecting";
-  }
-
-  _startTalk() {
-    if (typeof this._stream?.toggleMicrophone !== "function" || this._micOn()) return;
-    this._stream.toggleMicrophone().catch(() => this._holdEnd());
-  }
-
-  _stopTalk() {
-    if (this._micOn()) this._mic.toggleMicrophone().catch(() => {});
-  }
-
   _holdStart(ev) {
     const el = ev.composedPath().find((n) => n.classList?.contains("hold"));
     if (!el || this._hold || el.classList.contains("disabled") || (ev.type === "pointerdown" && ev.button)) return;
@@ -806,7 +763,7 @@ export class DoorbellBase extends HTMLElement {
     this._hold.timer = setTimeout(() => {
       this._holdEnd();
       // Held long enough: the door opens without the confirmation (a lock asking for a code opens its own dialog).
-      if (this._needsCode(dev)) return this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._opener(dev) }, bubbles: true, composed: true }));
+      if (this._needsCode(dev)) return this._moreInfo(this._opener(dev));
       this._open(dev);
     }, HOLD_OPEN_MS);
   }
@@ -821,31 +778,11 @@ export class DoorbellBase extends HTMLElement {
     window.removeEventListener("pointercancel", this._onHoldEnd, true);
     window.removeEventListener("blur", this._onHoldEnd);
     if (h.kind === "talk") this._stopTalk();
+    this._stayOver();
     if (h.key) {
       this._pressing = false;
       if (this._dirty) this._update();
     }
-  }
-
-  // The live view's two buttons, on the picture: "Hold to talk" (when the camera can take the microphone) and
-  // "Hold to open" (the door's opener, held HOLD_OPEN_MS).
-  _liveControls(dev) {
-    const out = [];
-    const id = dev.roles.camera;
-    if (this._talkOk && this._talkFor === id) {
-      const on = this._mic?.microphoneState === "on";
-      out.push(`<button class="glass hold talk${on ? " on" : ""}" data-action="talk" aria-pressed="${on}">${svgIcon(ICONS.microphone)}<span>${esc(this._t("hold_talk"))}</span></button>`);
-    }
-    const opener = this._opener(dev);
-    if (opener && this._config.show_actions !== false) {
-      const s = this._s(opener);
-      const busy = Date.now() - (this._opening || 0) < OPENING_MS;
-      const off = !s || s.state === "unavailable";
-      out.push(
-        `<button class="glass hold open${busy ? " busy" : ""}${off ? " disabled" : ""}" data-action="hold_open" style="--hold:${HOLD_OPEN_MS}ms"${off ? ' aria-disabled="true"' : ""}>${svgIcon(domainOf(opener) === "lock" ? ICONS.lock_open : ICONS.door_open)}<span>${esc(this._t("hold_open"))}</span></button>`,
-      );
-    }
-    return out.length ? `<div class="live-controls">${out.join("")}</div>` : "";
   }
 
   // The <img> outlives the renders: a new node has no picture until it has loaded, which would flash the preview.
@@ -861,47 +798,17 @@ export class DoorbellBase extends HTMLElement {
         this._camNodes.set(key, old);
       } else this._camNodes.set(key, img);
     }
-    for (const slot of this.shadowRoot.querySelectorAll?.("[data-stream]") || []) {
-      const id = slot.dataset.stream;
-      if (!this._stream) {
-        this._stream = document.createElement("ha-camera-stream");
-        // Home Assistant's player tells the microphone's state (off, connecting, on, denied): the button follows it,
-        // and a microphone left on without a hold (a late permission) is turned off.
-        this._stream.addEventListener("microphone-changed", (ev) => {
-          const src = ev.composedPath()[0];
-          if (typeof src?.toggleMicrophone !== "function") return;
-          this._mic = src;
-          if (this._hold?.kind !== "talk" && this._micOn()) this._stopTalk();
-          const on = src.microphoneState === "on";
-          const btn = this.shadowRoot.querySelector('[data-action="talk"]');
-          btn?.classList.toggle("on", on);
-          btn?.setAttribute("aria-pressed", String(on));
-        });
-      }
-      // Opened by a tap, the live view has its sound (to hear the visitor); always live, it stays muted.
-      this._stream.muted = this._liveFor !== id;
-      this._stream.controls = false;
-      this._stream.allowExoPlayer = true;
-      this._stream.hass = this._hass;
-      this._stream.stateObj = this._s(id);
-      this._checkTalk(id);
-    }
   }
 
   // Gives each camera <img> the camera's latest picture: loaded aside and swapped once decoded, so that the
   // preview never goes blank between two snapshots. Nothing is loaded while the card is hidden.
   _syncCamera() {
-    const hidden = this._offscreen || this._autoHidden || (typeof document !== "undefined" && document.hidden);
+    // …but goes on in its picture in picture window.
+    const hidden = this._autoHidden || (((this._offscreen && !this._full) || (typeof document !== "undefined" && document.hidden)) && !this._pipOn());
     // The live stream stops while the card is out of sight (another tab, scrolled away) and starts again after.
-    if (this._stream) {
-      const slot = this.shadowRoot.querySelector?.("[data-stream]");
-      if (hidden || !slot) {
-        this._holdEnd();
-        this._stopTalk();
-        this._stream.remove();
-      }
-      else if (this._stream.parentNode !== slot) slot.appendChild(this._stream);
-    }
+    const slot = this.shadowRoot.querySelector?.("[data-stream]");
+    if (hidden || !slot || !this.isConnected) this._dropStream();
+    else this._syncStream(slot);
     if (hidden) return;
     for (const [key, img] of this._camNodes || []) {
       const id = key.split("|")[0];
@@ -913,15 +820,20 @@ export class DoorbellBase extends HTMLElement {
         img.setAttribute("src", url);
         continue;
       }
-      if (this._camNext?.getAttribute("src") === url) continue;
+      // One picture at a time: a camera slower than refresh_interval would pile up requests, each one dropped by the next.
+      if (this._camNext?.for === id && Date.now() - this._camNext.at < PICTURE_MAX_MS) continue;
       const next = new Image();
       next.src = url;
-      this._camNext = next;
+      const asked = { for: id, at: Date.now() };
+      this._camNext = asked;
+      const done = (ok) => {
+        if (this._camNext !== asked) return;
+        this._camNext = null;
+        if (ok) img.setAttribute("src", url);
+      };
       next.decode().then(
-        () => {
-          if (this._camNext === next) img.setAttribute("src", url);
-        },
-        () => {},
+        () => done(true),
+        () => done(false),
       );
     }
   }
@@ -1060,14 +972,15 @@ export class DoorbellBase extends HTMLElement {
     });
   }
 
-  _actionButtons(dev, round = false) {
+  // `held`: the door is opened by the button held on the live picture, not by one more under it.
+  _actionButtons(dev, round = false, held = false) {
     if (this._config.show_actions === false) return "";
     const off = this._offline(dev);
     const out = [];
     const btn = (action, icon, label, cls = "", disabled = false) =>
       `<button class="btn${round ? " round" : ""} ${cls}${disabled ? " disabled" : ""}" data-action="${action}" title="${esc(label)}" aria-label="${esc(label)}"${disabled ? ' aria-disabled="true"' : ""}${cls.includes("busy") ? ' aria-busy="true"' : ""}>${svgIcon(icon)}${round ? "" : `<span>${esc(label)}</span>`}</button>`;
     const opener = this._opener(dev);
-    if (opener) {
+    if (opener && !held) {
       const s = this._s(opener);
       // A button entity's state is the time it was last pressed, "unknown" until then: only "unavailable" disables it.
       const busy = Date.now() - (this._opening || 0) < OPENING_MS;
@@ -1117,36 +1030,28 @@ export class DoorbellBase extends HTMLElement {
     if (action === "open") {
       if (el.classList?.contains("busy")) return;
       // The code is typed in the lock's own dialog, which asks before opening as well.
-      if (this._needsCode(dev)) return this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: this._opener(dev) }, bubbles: true, composed: true }));
+      if (this._needsCode(dev)) return this._moreInfo(this._opener(dev));
       if (this._config.confirm_open === false) return this._open(dev);
       const s = this._s(this._opener(dev));
       return this._openPopup({ kind: "confirm", text: this._t("confirm_open", { name: s?.attributes?.friendly_name || this._opener(dev) }) });
     }
-    if (action === "live") return this._setLive(dev, !this._liveFor);
+    if (action && this._onCameraClick(action, el, ev, dev)) return;
     if (action === "talk" || action === "hold_open") return;
     if (action === "messages") return this._openPopup({ kind: "messages" });
     if (action === "mute") return this._toggleMute(dev);
-    if (entity) this.dispatchEvent(new CustomEvent("hass-more-info", { detail: { entityId: entity }, bubbles: true, composed: true }));
+    if (entity) this._moreInfo(entity);
   }
 
   _toggleZoom() {}
 
-  _isCollapsed(key) {
-    if (this._toggled?.has(key)) return this._toggled.get(key);
-    const c = this._config.collapsed ?? DEFAULT_COLLAPSED;
-    return (Array.isArray(c) ? c : [c]).includes(key);
-  }
-
   _openPopup(popup) {
     this._popup = popup;
-    window.addEventListener("keydown", this._onKey);
     this._update();
   }
 
   _closePopup() {
     this._popup = null;
     this._popupClosedAt = Date.now();
-    window.removeEventListener("keydown", this._onKey);
     this._update();
   }
 
@@ -1199,11 +1104,13 @@ export class DoorbellCard extends DoorbellBase {
     const c = this._config;
     const status = this._status(dev);
     const parts = [this._hero(dev, status)];
-    if (c.show_camera !== false && dev.roles.camera) parts.push(this._camera(dev, status));
-    const actions = this._actionButtons(dev);
+    const camera = this._showsCamera() && dev.roles.camera;
+    if (camera) parts.push(this._camera(dev, status));
+    const actions = this._actionButtons(dev, false, camera && this._liveView(dev) && this._holdsOpen(dev));
     if (actions) parts.push(`<div class="actions">${actions}</div>`);
     if (c.show_details !== false) parts.push(this._details(dev));
     if (c.show_history !== false && dev.roles.doorbell) parts.push(this._historySection(dev));
+    if (camera) parts.push(this._recSection(dev));
     return `<style>${BASE_STYLE}${FULL_STYLE}${this._styles()}</style>
       <ha-card>
         ${this._header(dev, status, this._subtitle(dev))}
@@ -1211,22 +1118,8 @@ export class DoorbellCard extends DoorbellBase {
       </ha-card>`;
   }
 
-  _camera(dev, status) {
-    const live = this._liveView(dev);
-    const det = status.key === "person" || status.key === "motion";
-    const tap = this._tapLive(dev);
-    const controls = live ? this._liveControls(dev) : "";
-    const name = this._s(dev.roles.camera)?.attributes?.friendly_name || this._t("opt_camera");
-    // A tap opens the live view (or closes it); always live or `live_on_tap: false`, the camera's dialog as before.
-    const target = tap ? `data-action="live" aria-pressed="${live}"` : `data-entity="${esc(dev.roles.camera)}"`;
-    return `<div class="cam${status.key === "ringing" ? " ringing" : ""}${controls ? " with-controls" : ""}" role="button" tabindex="0" ${target} aria-label="${esc(tap ? this._t(live ? "back_snapshot" : "view_live") : name)}">
-      ${this._cameraSlot(dev)}
-      ${tap && !live ? `<span class="glass play">${svgIcon(ICONS.play)}</span>` : ""}
-      ${controls}
-      ${live ? `<span class="glass badge live"><span class="dot"></span>${esc(this._t("live"))}</span>` : ""}
-      ${det ? `<span class="glass det ${status.cls}">${svgIcon(status.key === "person" ? ICONS.person : ICONS.motion)}${esc(status.text)}</span>` : ""}
-      ${status.key === "ringing" ? `<span class="glass banner">${svgIcon(ICONS.bell_ring)}<span>${esc(this._t("someone_at_door"))}</span></span>` : ""}
-    </div>`;
+  _showsCamera() {
+    return this._config.show_camera !== false;
   }
 
   // Picture, then the big line and the last visitor (time, day, how long ago) with its snapshot when there is one.
@@ -1324,6 +1217,7 @@ export class DoorbellCard extends DoorbellBase {
     const hours = clampInt(this._config.history_hours, DEFAULT_HISTORY_HOURS, 1, 24 * 30);
     const rings = this._rings(dev).filter((ms) => ms >= Date.now() - hours * 3600000);
     const l = this._locale();
+    if (!closed) this._loadClips(rings.slice(0, count));
     const extra = rings.length ? `<span class="count muted">· ${rings.length}</span>` : "";
     let body = "";
     if (!closed) {
@@ -1332,7 +1226,7 @@ export class DoorbellCard extends DoorbellBase {
             .slice(0, count)
             .map(
               (ms) =>
-                `<div class="hist-row">${this._thumb(dev, ms)}<span class="day">${esc(dayLabel(this._hass, this._config, ms))}</span><span class="time">${esc(clock(l, ms))}</span><span class="rel">${esc(ago(l, ms))}</span></div>`,
+                `<div class="hist-row">${this._thumb(dev, ms)}<span class="day">${esc(dayLabel(this._hass, this._config, ms))}</span><span class="time">${esc(clock(l, ms))}</span>${this._ringCell(ms) ?? `<span class="rel">${esc(ago(l, ms))}</span>`}</div>`,
             )
             .join("")}</div>`
         : `<div class="empty">${esc(this._history === undefined ? "…" : this._t("no_history", { hours }))}</div>`;
@@ -1391,8 +1285,13 @@ export class DoorbellMiniCard extends DoorbellCard {
     return `<button class="zoom" data-action="zoom" title="${label}" aria-label="${label}">${svgIcon(z ? ICONS.collapse : ICONS.expand)}</button>`;
   }
 
+  _showsCamera() {
+    return !!this._zoomed && super._showsCamera();
+  }
+
   _setZoom(on) {
     this._zoomed = on;
+    if (!on) this._liveFor = this._replay = null;
     this._update();
     this.dispatchEvent(new CustomEvent("iron-resize", { bubbles: true, composed: true }));
   }
