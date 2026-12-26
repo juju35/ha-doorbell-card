@@ -3,7 +3,10 @@
 import { doorbellCardSource, stringsSource } from "./source.mjs";
 
 const { chromium } = await import("playwright").catch(() => ({}));
-export const browser = await chromium?.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}).catch(() => null);
+export const browser = await chromium?.launch(process.env.CHROMIUM_PATH ? { executablePath: process.env.CHROMIUM_PATH } : {}).catch((err) => {
+  if (process.env.CI) throw err;
+  return null;
+});
 export const skip = !browser && "no Chromium";
 
 export const open = async (config = {}, { width = 420, tag = "doorbell-card", late = false } = {}) => {
