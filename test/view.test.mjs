@@ -136,7 +136,7 @@ test("HD / SD: the device's two cameras, HD in fullscreen then back, the choice 
 test("HD / SD: the camera's own select, put back on the way out of fullscreen", { skip }, async () => {
   const page = await open();
   await page.evaluate(() => {
-    hass.callService = async (domain, service, data) => {
+    hass.callService = async (_domain, _service, data) => {
       calls.push(data.option);
       push({ [data.entity_id]: { ...hass.states[data.entity_id], state: data.option } });
     };
@@ -282,5 +282,151 @@ test("the mini card folded back: the live view stops", { skip }, async () => {
   await page.clock.runFor(100);
   assert.equal(await page.evaluate(() => sessions.join()), `${RTC},-${RTC}`);
   assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
+test("Escape closes every popup, and the fullscreen that covers the page, also after a first popup", { skip }, async () => {
+  const page = await open();
+  const pressEscape = async () => {
+    await page.evaluate(() => window.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" })));
+    await page.clock.runFor(600);
+  };
+  for (let i = 0; i < 2; i++) {
+    await tap(page, '.actions [data-action="open"]');
+    assert.equal(await page.evaluate(() => !!$(".modal")), true);
+    await pressEscape();
+    assert.equal(await page.evaluate(() => !!$(".modal")), false);
+  }
+  await noFullscreen(page);
+  await live(page);
+  await tap(page, '[data-action="full"]');
+  await pressEscape();
+  assert.equal(await page.evaluate(() => el._full), false);
+  await page.close();
+});
+
+test("the browser's fullscreen: a double click opens it once; closed while it opens, the browser's ends too", { skip }, async () => {
+  const page = await open();
+  await live(page);
+  const state = async () => {
+    await page.waitForTimeout(400);
+    await page.clock.runFor(100);
+    return page.evaluate(() => [!!el._full, !!document.fullscreenElement]);
+  };
+  await page.evaluate(() => {
+    $('[data-action="full"]').click();
+    $('[data-action="full"]').click();
+  });
+  assert.deepEqual(await state(), [true, true]);
+  await tap(page, '[data-action="full"]');
+  assert.deepEqual(await state(), [false, false]);
+  await page.evaluate(() => {
+    $('[data-action="full"]').click();
+    push({ "camera.door": st("camera.door", "unavailable") });
+  });
+  assert.deepEqual(await state(), [false, false]);
+  await page.close();
+});
+
+test("always live, taken out of the page and put back: one zoom, and the controls still fade", { skip }, async () => {
+  const page = await open({ camera_view: "live" });
+  const r = await page.evaluate(() => {
+    let zooms = 0;
+    const { prototype } = el._zoomIn.constructor;
+    const { _zoomAt } = prototype;
+    prototype._zoomAt = function (...args) {
+      zooms++;
+      return _zoomAt.apply(this, args);
+    };
+    for (let i = 0; i < 2; i++) {
+      el.remove();
+      document.body.append(el);
+    }
+    $(".cam").dispatchEvent(new WheelEvent("wheel", { ctrlKey: true, deltaY: -20, clientX: 50, clientY: 150, bubbles: true, composed: true, cancelable: true }));
+    return zooms;
+  });
+  assert.equal(r, 1);
+  await page.clock.runFor(6000);
+  assert.equal(await page.evaluate(() => $(".cam").hasAttribute("idle")), true);
+  await page.close();
+});
+
+test("fullscreen while the page closes up under it: the stream goes on, then stops if the card stays out of sight", { skip }, async () => {
+  const page = await open();
+  await page.evaluate(() => {
+    window.IntersectionObserver = class {
+      constructor(cb) {
+        window.io = (on) => cb([{ isIntersecting: on }]);
+      }
+      observe() {}
+      disconnect() {}
+    };
+    el._observer = undefined;
+    el.remove();
+    document.body.append(el);
+  });
+  await noFullscreen(page);
+  const kept = [RTC];
+  await live(page);
+  await tap(page, '[data-action="full"]');
+  await page.evaluate(() => io(false));
+  await page.clock.runFor(4000);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(100);
+  assert.deepEqual(await page.evaluate(() => sessions), kept);
+  await page.evaluate(() => io(true));
+  await page.clock.runFor(4000);
+  assert.deepEqual(await page.evaluate(() => sessions), kept);
+  // Once more, and this time the card is really gone
+  await tap(page, '[data-action="full"]');
+  await page.evaluate(() => io(false));
+  await page.clock.runFor(4000);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(3100);
+  assert.deepEqual(await page.evaluate(() => sessions), [RTC, `-${RTC}`]);
+  await page.close();
+});
+
+test("auto_hide: not while the live view is on or a button held; hidden once done", { skip }, async () => {
+  for (const camera_view of ["snapshot", "live"]) {
+    const page = await open({ auto_hide: true, auto_hide_duration: 1, camera_view });
+    const motion = (on) => page.evaluate((on) => push({ "binary_sensor.door_motion": st("binary_sensor.door_motion", on, { device_class: "motion" }) }), on);
+    await motion("on");
+    await page.clock.runFor(100);
+    if (camera_view === "snapshot") await live(page);
+    await page.evaluate(() => $('[data-action="talk"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, button: 0 })));
+    await motion("off");
+    await page.clock.runFor(3000);
+    const state = () => page.evaluate(() => [!!el.hidden, talks.join()]);
+    assert.deepEqual(await state(), [false, "on"]);
+    await page.evaluate(() => window.dispatchEvent(new PointerEvent("pointerup")));
+    await page.clock.runFor(100);
+    if (camera_view === "snapshot") {
+      assert.deepEqual(await state(), [false, "on,off"], "still watched");
+      await tap(page, '[data-action="live_close"]');
+      await page.clock.runFor(100);
+    }
+    assert.deepEqual(await state(), [true, "on,off"]);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
+test("Frigate: a browser that refuses the sound plays without it, and the button says so", { skip }, async () => {
+  const page = await open({ camera: "camera.porch", frigate: { player: "frigate" } });
+  await frigate(page);
+  await live(page);
+  const sound = () => page.evaluate(() => [$("db-frigate-player").muted, $('[data-action="sound"]').title]);
+  assert.deepEqual(await sound(), [false, "Turn the sound off"]);
+  await page.evaluate(async () => {
+    window.plays = [];
+    HTMLMediaElement.prototype.play = async function () {
+      plays.push(this.muted);
+      if (!this.muted) throw new DOMException("no", "NotAllowedError");
+    };
+    $("db-frigate-player")._play();
+  });
+  await page.clock.runFor(100);
+  assert.deepEqual([await sound(), await page.evaluate(() => plays)], [[true, "Turn the sound on"], [false, true]]);
   await page.close();
 });

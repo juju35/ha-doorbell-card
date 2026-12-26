@@ -181,6 +181,16 @@ export class DbFrigatePlayer extends HTMLElement {
     );
   }
 
+  // A browser may refuse to start a video with its sound (Safari, once the tap is too far): without it, then, and says so
+  _play() {
+    this._video.play()?.catch((err) => {
+      if (err?.name !== "NotAllowedError" || this._video.muted) return;
+      this._video.muted = true;
+      this._video.play()?.catch(() => {});
+      this.dispatchEvent(new Event("db-muted", { bubbles: true }));
+    });
+  }
+
   async _start() {
     const src = this._source;
     if (!this._hass?.callWS || !src || this._pc || this._starting || this._failed || !this.isConnected) return;
@@ -208,7 +218,9 @@ export class DbFrigatePlayer extends HTMLElement {
       const media = new MediaStream();
       pc.ontrack = (ev) => {
         media.addTrack(ev.track);
-        if (this._video.srcObject !== media) this._video.srcObject = media;
+        if (this._video.srcObject === media) return;
+        this._video.srcObject = media;
+        this._play();
       };
       pc.onconnectionstatechange = () => {
         if (pc.connectionState === "failed") fail();

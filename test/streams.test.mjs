@@ -67,6 +67,22 @@ test("the recording of a ring: started just before or just after it, by Home Ass
   assert.equal(find([{ start: at + 60, end: at + 90 }]), "none");
   assert.equal(find([{ start: at - 60, end: at - 20 }], ring + 60000), null, "its recording may still be written");
   assert.equal(find([]), null, "nothing said of a day that is not there");
+  // Two around it: the one that holds the ring, not the one that starts right after; else the first one it set off
+  const [a, b, c] = [{ id: "a", start: at - 30, end: at + 8 }, { id: "b", start: at + 10, end: at + 60 }, { id: "c", start: at + 5, end: at + 9 }];
+  assert.equal(find([a, b]).clip.id, "a");
+  assert.equal(find([c, b]).clip.id, "c");
+});
+
+test("the recording of a ring around midnight, in the folder of the day before or after", async () => {
+  const hass = { config: { time_zone: "UTC" } };
+  const other = { start: 40000, end: 40010 };
+  const find = (time, days) => plain(lib.dbRingClip(hass, new Map(days), Date.parse(time), Date.parse(time) + 3600000));
+  const late = { id: "late", start: 86390, end: 86430 };
+  assert.deepEqual(find("2026-03-01T00:00:10Z", [["2026-02-28", [late]], ["2026-03-01", [other]]]), { clip: late, offset: 15 });
+  assert.equal(find("2026-03-01T00:00:40Z", [["2026-02-28", [late]], ["2026-03-01", [other]]]), "none");
+  const early = { id: "early", start: 5, end: 40 };
+  assert.deepEqual(find("2026-02-28T23:59:55Z", [["2026-02-28", [other]], ["2026-03-01", [early]]]), { clip: early, offset: 0 });
+  assert.deepEqual(plain(lib.dbRingPlaces(hass, Date.parse("2026-03-01T12:00:00Z")).map((p) => p.day)), ["2026-03-01"], "one day to read at noon");
 });
 
 test("the editor writes only what differs from the defaults", () => {

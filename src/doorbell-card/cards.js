@@ -3,7 +3,7 @@
 // ---------------------------------------------------------------------------
 import { porchScene } from "./scene-porch.js";
 import { bannerScene, fitScene, markAt } from "./scene-banner.js";
-import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_COLLAPSED, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_LEAVE_MS, LIVE_MAX_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, PICTURE_MAX_MS, SOUND_RE } from "./constants.js";
+import { CONFIRM_GUARD_MS, DEFAULT_AUTO_HIDE_SECONDS, DEFAULT_HISTORY_COUNT, DEFAULT_HISTORY_HOURS, DEFAULT_REFRESH, DEFAULT_RING_SECONDS, HISTORY_REFETCH_MS, ICONS, HOLD_OPEN_MS, LIVE_LEAVE_MS, MAX_CAPTURES, OPENER_DOMAINS, OPENING_MS, PENDING_MS, PICTURE_MAX_MS, SOUND_RE } from "./constants.js";
 import { BRAND_FINISH, DATA_IMGS, FINISHES, imgTag, pictureUri } from "./picture.js";
 import { ago, clampInt, clock, dayLabel, defaultTtsEngine, domainOf, durationSeconds, esc, eventTime, freshUrl, intlLocale, lastOn, pct, recent, ringsFromHistory, roleKey, sameDeps, startOfDay, svgIcon, t, valid } from "./helpers.js";
 import { cameraStreams } from "./camera-streams.js";
@@ -133,6 +133,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
         if (live) this._setLive(null, false);
         if (this._popup) this._closePopup();
         else this._update();
+        this._stayOver();
       },
     );
     this._outside.on();
@@ -160,8 +161,9 @@ export class DoorbellBase extends CameraView(HTMLElement) {
       this._observer ??= new IntersectionObserver((entries) => {
         const out = !entries.at(-1).isIntersecting;
         clearTimeout(this._leaveTimer);
-        // Out of sight, nobody holds the button any more; the stream waits a little for the card to come back.
-        if (out) this._holdEnd();
+        // Out of sight, nobody holds the button any more; the stream waits a little for the card to come back. (In
+        // fullscreen, the page under the picture closes up: it says nothing of what is seen.)
+        if (out && !this._full) this._holdEnd();
         const set = () => {
           this._offscreen = out;
           this._syncCamera();
@@ -323,7 +325,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
       hide = left <= 0 && this._canAutoHide();
       if (left > 0 && Number.isFinite(left)) this._autoHideTimer = setTimeout(() => this._syncAutoHide(), left + 50);
     }
-    this._setHidden(hide && !this._full);
+    this._setHidden(hide && !this._inUse());
   }
 
   // Hides the host and tells Lovelace (card-visibility-changed): hui-card reads the `hidden` property and drops the
@@ -754,6 +756,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     window.removeEventListener("pointercancel", this._onHoldEnd, true);
     window.removeEventListener("blur", this._onHoldEnd);
     if (h.kind === "talk") this._stopTalk();
+    this._stayOver();
     if (h.key) {
       this._pressing = false;
       if (this._dirty) this._update();
@@ -1027,7 +1030,6 @@ export class DoorbellBase extends CameraView(HTMLElement) {
   _closePopup() {
     this._popup = null;
     this._popupClosedAt = Date.now();
-    window.removeEventListener("keydown", this._onKey);
     this._update();
   }
 

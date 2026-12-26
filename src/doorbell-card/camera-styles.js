@@ -69,7 +69,7 @@ export const CAMERA_STYLE = `
   ha-card.pfs { container-type: normal; contain: none; overflow: visible; }
   .cam.full { aspect-ratio: auto; border-radius: 0; background: #000; --sx: max(16px, env(safe-area-inset-left)); --sr: max(16px, env(safe-area-inset-right)); --sy: max(16px, env(safe-area-inset-top)); --sb: max(16px, env(safe-area-inset-bottom)); }
   .cam.full[idle] { cursor: none; }
-  .cam.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; }
+  .cam.pseudo { position: fixed; inset: 0; z-index: 9999; margin: 0; touch-action: none; }
   .cam.pseudo:popover-open { width: 100%; height: 100%; max-width: none; max-height: none; padding: 0; border: 0; color: inherit; }
   .cam.full .tl { top: var(--sy); left: var(--sx); max-width: calc(100% - 190px); min-height: 40px; gap: 8px; }
   .cam.full .tr { top: var(--sy); right: var(--sr); gap: 8px; }

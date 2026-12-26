@@ -68,7 +68,7 @@ customElements.define("ha-web-rtc-player", class extends HTMLElement {
   }
   set fitMode(v) {
     this._fit = v;
-    if (this.firstChild) this.firstChild.style.cssText = "position:absolute;inset:0;margin:auto;width:100%;" + (v === "contain" ? "max-height:100%;aspect-ratio:16/9" : "height:100%");
+    if (this.firstChild) this.firstChild.style.cssText = "position:absolute;left:0;width:100%;" + (v === "contain" ? "height:auto;aspect-ratio:16/9;top:50%;transform:translateY(-50%)" : "top:0;height:100%");
   }
   get fitMode() { return this._fit; }
   async toggleMicrophone() {}

@@ -2,7 +2,7 @@
 // The camera on the card: live view, fullscreen, zoom, HD / SD, recordings
 // ---------------------------------------------------------------------------
 import { cameraStreams } from "./camera-streams.js";
-import { DEFAULT_COLLAPSED, DEFAULT_OVERLAY_SECONDS, HOLD_OPEN_MS, ICONS, LIVE_MAX_MS, OPENING_MS } from "./constants.js";
+import { DEFAULT_COLLAPSED, DEFAULT_OVERLAY_SECONDS, HOLD_OPEN_MS, ICONS, LIVE_LEAVE_MS, LIVE_MAX_MS, OPENING_MS } from "./constants.js";
 import { dbFrigate, dbFrigateSource, dbGone, dbIsFrigate } from "./frigate.js";
 import { domainOf, esc, svgIcon, valid } from "./helpers.js";
 import { dbFindMedia } from "./live-player.js";
@@ -47,6 +47,15 @@ export const CameraView = (Base) =>
     _redraw() {
       this._lastDeps = null;
       this._update();
+    }
+
+    // Someone watches or talks: `auto_hide` waits until they are done (_stayOver).
+    _inUse() {
+      return !!this._full || !!this._liveFor || !!this._replay || !!this._hold || this._pipOn();
+    }
+
+    _stayOver() {
+      if (this.isConnected && this._config?.auto_hide === true && !this._inUse()) this._syncAutoHide();
     }
 
     // How the camera switches between HD and SD, and which one it is on: { kind, q, … }, null when it cannot.
@@ -155,6 +164,7 @@ export const CameraView = (Base) =>
         if (this._full) await this._toggleFull(false);
       }
       this._redraw();
+      this._stayOver();
     }
 
     // Watched in fullscreen or in picture in picture, or talking: not cut
@@ -181,7 +191,8 @@ export const CameraView = (Base) =>
     _syncStream(slot) {
       const { dev } = findDevice(this._hass, this._config);
       if (!dev) return;
-      if (!this._stream) {
+      const fresh = !this._stream;
+      if (fresh) {
         this._stream = document.createElement("db-camera-stream");
         // Home Assistant's player tells the microphone's state (off, connecting, on, denied): the button follows it,
         // and a microphone left on without a hold (a late permission) is turned off.
@@ -200,6 +211,11 @@ export const CameraView = (Base) =>
           clearTimeout(this._playerTimer);
           this._playerTimer = setTimeout(() => this._redraw(), 0);
         });
+        // The browser refused to start it with its sound: it plays without, and the button says so.
+        this._stream.addEventListener("db-muted", () => {
+          this._sound = false;
+          this._redraw();
+        });
       }
       const { id, frigate } = this._playing(dev);
       this._stream.muted = this._quiet(dev);
@@ -210,6 +226,7 @@ export const CameraView = (Base) =>
       if (this._stream.parentNode !== slot) slot.appendChild(this._stream);
       this._checkTalk(id);
       this._syncView(slot);
+      if (fresh) this._idle.wake();
     }
 
     // Opened by a tap, the live view has its sound (to hear the visitor); always live, it starts muted.
@@ -228,7 +245,8 @@ export const CameraView = (Base) =>
 
     // ---- The picture: zoom, controls that fade, fullscreen ---------------
 
-    // The zoom and the fading controls follow the picture's own element, kept from one drawing to the next.
+    // The zoom and the fading controls follow the picture's own element, kept from one drawing to the next, and while the
+    // card is out of the page: one of each per element, as they listen on it.
     _syncView(slot) {
       const cam = slot.closest(".cam");
       if (cam !== this._camEl) {
@@ -241,7 +259,6 @@ export const CameraView = (Base) =>
           gesture: () => this._dropTap(),
         });
         this._idle = new DbVideoIdle(cam, { after: () => this._overlaySeconds() * 1000, busy: () => !!this._hold || !!this._popup });
-        this._idle.wake();
       }
       this._zoomBadge();
       this.shadowRoot.querySelector("ha-card")?.classList.toggle("pfs", !!this._pseudo);
@@ -286,7 +303,12 @@ export const CameraView = (Base) =>
     }
 
     // Fullscreen: the browser's own on the picture, else (iPhone) the picture covering the screen, which stays awake.
-    async _toggleFull(on = !this._full) {
+    async _toggleFull(on) {
+      if (on === undefined) {
+        // A second click while the browser is still opening it: the same request
+        if (this._opensFull) return;
+        on = !this._full;
+      }
       this._dropTap();
       // Fullscreen, in and out, starts from the whole picture
       if (this._zoomIn?.k > 1) this._zoomIn.reset();
@@ -296,9 +318,20 @@ export const CameraView = (Base) =>
         if (!dev || !cam?.isConnected || !this._stream) return;
         this._full = true;
         this._pseudo = !(cam.requestFullscreen && document.fullscreenEnabled);
-        if (!this._pseudo) await cam.requestFullscreen().catch(() => (this._pseudo = true));
-        // Closed meanwhile
-        if (!this._full) return;
+        if (!this._pseudo) {
+          this._opensFull = true;
+          const refused = await cam.requestFullscreen().then(
+            () => false,
+            () => true,
+          );
+          this._opensFull = false;
+          // Closed meanwhile (the camera gone, the card left): the browser's too
+          if (!this._full) {
+            if (!refused) await document.exitFullscreen?.().catch(() => {});
+            return;
+          }
+          this._pseudo = refused;
+        }
         this._wake(true);
         this._fullQuality(true, dev);
       } else {
@@ -307,10 +340,24 @@ export const CameraView = (Base) =>
         if (cam) this._topLayer(cam, false);
         this._wake(false);
         this._fullQuality(false);
+        this._backInPage();
         if (own && document.fullscreenElement) await document.exitFullscreen?.().catch(() => {});
       }
       this._idle?.wake();
       this._redraw();
+      this._stayOver();
+    }
+
+    // Out of fullscreen, the picture is back in the page, which may have closed up and scrolled the card out meanwhile:
+    // the stream waits for the page to say where the card is now.
+    _backInPage() {
+      if (!this._offscreen) return;
+      this._offscreen = false;
+      clearTimeout(this._leaveTimer);
+      this._leaveTimer = setTimeout(() => {
+        this._offscreen = true;
+        this._syncCamera();
+      }, LIVE_LEAVE_MS);
     }
 
     // In a dashboard, an ancestor of the card (a section, a theme's transform or filter, containment) holds a fixed
@@ -363,6 +410,7 @@ export const CameraView = (Base) =>
           () => {
             if (!this._full) this._fullQuality(false);
             this._redraw();
+            this._stayOver();
           },
           { once: true },
         );
@@ -382,11 +430,9 @@ export const CameraView = (Base) =>
       this._liveFor = this._replay = null;
       this._full = this._pseudo = false;
       this._sound = undefined;
-      this._recOpen = false;
       this._wake(false);
       this._dropStream();
       this._fullQuality(false);
-      this._camEl = this._zoomIn = this._idle = null;
     }
 
     // ---- Talk ------------------------------------------------------------
@@ -528,7 +574,7 @@ export const CameraView = (Base) =>
     _onCameraClick(action, el, ev, dev) {
       if (action === "live") this._setLive(dev, true);
       else if (action === "picture") this._tapPicture(ev);
-      else if (action === "replay") this._openReplay(dev, Number(el.dataset.ms));
+      else if (action === "replay") this._openReplay(Number(el.dataset.ms));
       else if (action === "replay_close") this._closeReplay();
       else if (!["live_close", "full", "sound", "pip", "unzoom", "quality", "details"].includes(action)) return false;
       // Faded, a button cannot be pressed: the tap only brings it back
@@ -622,7 +668,7 @@ export const CameraView = (Base) =>
       return `<div class="replay"><div class="replay-slot" data-keep="replay:${esc(this._replay.clip.id)}:${this._replay.offset}"></div><button class="glass vb" data-action="replay_close" title="${esc(this._t("back_snapshot"))}" aria-label="${esc(this._t("back_snapshot"))}">${svgIcon(ICONS.close)}</button></div>`;
     }
 
-    _openReplay(dev, ms) {
+    _openReplay(ms) {
       const hit = dbRingClip(this._hass, this._clips?.days, ms);
       if (!hit?.clip) return;
       this._holdEnd();
@@ -638,6 +684,7 @@ export const CameraView = (Base) =>
     _closeReplay() {
       this._replay = null;
       this._redraw();
+      this._stayOver();
     }
 
     // The button of a ring in the history: its recording, "Not filmed", or nothing when it is not known.
