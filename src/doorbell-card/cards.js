@@ -11,6 +11,7 @@ import { CameraView, DB_OVERLAY } from "./camera-view.js";
 import { dbFillAround } from "./live-player.js";
 import { findDevice, resolve } from "./registry-based-resolution.js";
 import { BANNER_STYLE, BASE_STYLE, DIALOG_STYLE, FOCUS_SELECTOR, FULL_STYLE, MINI_STYLE, focusKey, isNight, isOutside, textWidth, watchOutside } from "./styles.js";
+import { rcMorph } from "./in-place-redraw.js";
 
 export const _dbUid = 0;
 
@@ -522,13 +523,24 @@ export class DoorbellBase extends CameraView(HTMLElement) {
 
   // ---- Rendering ---------------------------------------------------------
 
+  // A pill on a line of its own leaves it for a moment to be measured: the card keeps the height it had before the
+  // drawing meanwhile, or a page scrolled to its end would move up.
+  _fitPill() {
+    const { style } = this;
+    if (style) style.minHeight = `${this._fitHeight || 0}px`;
+    this._measurePill();
+    if (!style) return;
+    style.minHeight = "";
+    this._fitHeight = this.offsetHeight;
+  }
+
   // The status pill goes on the title row, right after the title, only when the whole title and the pill's whole
   // label fit there; otherwise it takes its own line under the subtitle (.pill-below) and the title keeps its row
   // (cut only when it does not fit alone). The subtitle then keeps one line (its whole text in its tooltip), and when
   // the block still runs out of the banner or into its ground strip, or the label does not fit its own line, the pill
   // keeps its dot alone (.pill-dot, the label in its tooltip and aria-label). Measured after each render and on each
   // new width, never by a fixed width, so that every language fits.
-  _fitPill() {
+  _measurePill() {
     for (const t of this.shadowRoot?.querySelectorAll?.(".titles") || []) {
       const chips = [...t.querySelectorAll(".chip")];
       if (!chips[0]?.getBoundingClientRect) continue;
@@ -556,26 +568,10 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     fitScene(this.shadowRoot, ".db-text :is(.name, .sub, .seg, .chip)", 0.4);
   }
 
-  // Writes the card, the same <ha-card> from one draw to the next: a new one stays empty until its own first render, a
-  // moment later, and measuring the status pill or giving the focus back in between would lay the page out without the
-  // card, which moves its scroll position.
+  // Writes the card in place (see rcMorph): the nodes stay, so the page keeps its scroll position, the card its
+  // animations and its focus.
   _fill(html) {
-    const root = this.shadowRoot;
-    const card = root.querySelector("ha-card");
-    const next = card && document.createElement("template");
-    if (next) next.innerHTML = html;
-    const fresh = next?.content.querySelector("ha-card");
-    if (!fresh) {
-      root.innerHTML = html;
-      return;
-    }
-    for (const { name } of [...card.attributes]) card.removeAttribute(name);
-    for (const { name, value } of fresh.attributes) card.setAttribute(name, value);
-    card.replaceChildren(...fresh.childNodes);
-    const nodes = [...next.content.childNodes];
-    for (const node of [...root.childNodes]) if (node !== card) node.remove();
-    card.before(...nodes.slice(0, nodes.indexOf(fresh)));
-    card.after(...nodes.slice(nodes.indexOf(fresh) + 1));
+    rcMorph(this.shadowRoot, html);
   }
 
   _update() {
@@ -726,21 +722,14 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     return `<div class="picture clickable" role="button" tabindex="0" data-entity="${esc(target)}" aria-label="${esc(this._config.title || dev.name)}">${imgTag(src, 'alt=""')}</div>`;
   }
 
-  // Moves the inlined pictures kept from the previous render into the new one, or gives them their src once.
+  // Gives the inlined pictures their src, once: the same picture on the same node is not decoded again (see rcMorph,
+  // which leaves the src of an <img> written without one).
   _placeImages() {
-    const kept = this._imgNodes || new Map();
-    this._imgNodes = new Map();
     for (const img of this.shadowRoot.querySelectorAll?.("img[data-img]") || []) {
       const key = img.dataset.img;
-      const old = kept.get(key);
-      if (old) {
-        kept.delete(key);
-        img.replaceWith(old);
-        this._imgNodes.set(key, old);
-      } else {
-        img.src = DATA_IMGS[key];
-        this._imgNodes.set(key, img);
-      }
+      if (img.dbShown === key) continue;
+      img.dbShown = key;
+      img.src = DATA_IMGS[key];
     }
   }
 

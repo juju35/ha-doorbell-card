@@ -12,6 +12,7 @@ import { findDevice } from "./registry-based-resolution.js";
 import { DB_CLIPS_REFETCH_MS, dbRingClip, dbRingDays } from "./ring-clips.js";
 import { DbVideoIdle } from "./video-idle.js";
 import { DB_DOUBLE_TAP_MS, DbVideoZoom } from "./video-zoom.js";
+import { rcOn } from "./in-place-redraw.js";
 
 // The HD / SD choice of this browser, for the cameras that give both streams (a camera's own select keeps its own).
 export const DB_QUALITY_KEY = "doorbell-card-quality";
@@ -197,7 +198,7 @@ export const CameraView = (Base) =>
         this._stream = document.createElement("db-camera-stream");
         // Home Assistant's player tells the microphone's state (off, connecting, on, denied): the button follows it,
         // and a microphone left on without a hold (a late permission) is turned off.
-        this._stream.addEventListener("microphone-changed", (ev) => {
+        rcOn(this._stream, "microphone-changed", (ev) => {
           const src = ev.composedPath()[0];
           if (typeof src?.toggleMicrophone !== "function") return;
           this._mic = src;
@@ -208,7 +209,7 @@ export const CameraView = (Base) =>
           btn?.setAttribute("aria-pressed", String(on));
         });
         // WebRTC or HLS: the talk button comes and goes with the player that can take the microphone.
-        this._stream.addEventListener("db-player", () => {
+        rcOn(this._stream, "db-player", () => {
           clearTimeout(this._playerTimer);
           this._playerTimer = setTimeout(() => this._redraw(), 0);
         });
@@ -226,7 +227,7 @@ export const CameraView = (Base) =>
           },
         );
         // The browser refused to start it with its sound: it plays without, and the button says so.
-        this._stream.addEventListener("db-muted", () => {
+        rcOn(this._stream, "db-muted", () => {
           this._sound = false;
           this._redraw();
         });
@@ -420,8 +421,7 @@ export const CameraView = (Base) =>
         if (this._pipOn()) return await document.exitPictureInPicture();
         await video.requestPictureInPicture();
         // Its window closed: the stream stops if the card is out of sight, and gets the card's quality back
-        video.addEventListener(
-          "leavepictureinpicture",
+        rcOn(video, "leavepictureinpicture",
           () => {
             if (!this._full) this._fullQuality(false);
             this._redraw();
@@ -657,7 +657,7 @@ export const CameraView = (Base) =>
       };
       const element = (live) => {
         const el = document.createElement("db-recordings");
-        el.addEventListener("db-recordings-live", live);
+        rcOn(el, "db-recordings-live", live);
         return el;
       };
       place("_recs", '[data-keep="recordings"]', () =>
