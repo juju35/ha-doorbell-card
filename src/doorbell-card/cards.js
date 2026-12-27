@@ -11,6 +11,7 @@ import { CameraView, DB_OVERLAY } from "./camera-view.js";
 import { dbFillAround } from "./live-player.js";
 import { findDevice, resolve } from "./registry-based-resolution.js";
 import { BANNER_STYLE, BASE_STYLE, DIALOG_STYLE, FOCUS_SELECTOR, FULL_STYLE, MINI_STYLE, focusKey, isNight, isOutside, textWidth, watchOutside } from "./styles.js";
+import { rcMorph } from "./in-place-redraw.js";
 
 export const _dbUid = 0;
 
@@ -567,26 +568,10 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     fitScene(this.shadowRoot, ".db-text :is(.name, .sub, .seg, .chip)", 0.4);
   }
 
-  // Writes the card, the same <ha-card> from one draw to the next: a new one stays empty until its own first render, a
-  // moment later, and measuring the status pill or giving the focus back in between would lay the page out without the
-  // card, which moves its scroll position.
+  // Writes the card in place (see rcMorph): the nodes stay, so the page keeps its scroll position, the card its
+  // animations and its focus.
   _fill(html) {
-    const root = this.shadowRoot;
-    const card = root.querySelector("ha-card");
-    const next = card && document.createElement("template");
-    if (next) next.innerHTML = html;
-    const fresh = next?.content.querySelector("ha-card");
-    if (!fresh) {
-      root.innerHTML = html;
-      return;
-    }
-    for (const { name } of [...card.attributes]) card.removeAttribute(name);
-    for (const { name, value } of fresh.attributes) card.setAttribute(name, value);
-    card.replaceChildren(...fresh.childNodes);
-    const nodes = [...next.content.childNodes];
-    for (const node of [...root.childNodes]) if (node !== card) node.remove();
-    card.before(...nodes.slice(0, nodes.indexOf(fresh)));
-    card.after(...nodes.slice(nodes.indexOf(fresh) + 1));
+    rcMorph(this.shadowRoot, html);
   }
 
   _update() {
@@ -737,21 +722,14 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     return `<div class="picture clickable" role="button" tabindex="0" data-entity="${esc(target)}" aria-label="${esc(this._config.title || dev.name)}">${imgTag(src, 'alt=""')}</div>`;
   }
 
-  // Moves the inlined pictures kept from the previous render into the new one, or gives them their src once.
+  // Gives the inlined pictures their src, once: the same picture on the same node is not decoded again (see rcMorph,
+  // which leaves the src of an <img> written without one).
   _placeImages() {
-    const kept = this._imgNodes || new Map();
-    this._imgNodes = new Map();
     for (const img of this.shadowRoot.querySelectorAll?.("img[data-img]") || []) {
       const key = img.dataset.img;
-      const old = kept.get(key);
-      if (old) {
-        kept.delete(key);
-        img.replaceWith(old);
-        this._imgNodes.set(key, old);
-      } else {
-        img.src = DATA_IMGS[key];
-        this._imgNodes.set(key, img);
-      }
+      if (img.dbShown === key) continue;
+      img.dbShown = key;
+      img.src = DATA_IMGS[key];
     }
   }
 
