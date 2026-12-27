@@ -35,7 +35,7 @@ export const MUTE_RE = /(^|_)(mute|muted|do_not_disturb|dnd|silent|silence|butto
 export const SOUND_RE = /(^|_)(button_sound|chime|chime_sound|ringtone|doorbell_sound)(_|$)/;
 export const MESSAGE_RE = /(^|_)(message|lcd|lcd_message|doorbell_text|text)(_|$)/;
 // Camera entities that are a second view of the same camera (Reolink "clear" main stream, snapshot archives).
-export const SECONDARY_CAMERA_RE = /(_clear|_snapshots?|_package|_telephoto|_ext)$/;
+export const SECONDARY_CAMERA_RE = /(_clear|_snapshots?|_package(_camera)?|_telephoto(_\w+)?|_autotrack(_\w+)?|_ext)$|_lens_[1-9]/;
 
 export const DEFAULT_COLLAPSED = ["details"];
 export const DEFAULT_RING_SECONDS = 30;
@@ -58,6 +58,8 @@ export const LIVE_MAX_MS = 5 * 60 * 1000;
 export const DEFAULT_OVERLAY_SECONDS = 5;
 // The live view stops this long after the card left the screen: a scroll back does not start it again.
 export const LIVE_LEAVE_MS = 3000;
+// The second lens' still picture is taken again this often.
+export const SECOND_LENS_MS = 10000;
 // A picture that takes longer than this is given up, and the next one asked for.
 export const PICTURE_MAX_MS = 30000;
 // "Hold to open": held this long before the door opens (a ring fills meanwhile), instead of the confirmation.
@@ -98,6 +100,9 @@ export const ICONS = {
   pip: "M19,11H11V17H19V11M23,19V5C23,3.88 22.1,3 21,3H3A2,2 0 0,0 1,5V19A2,2 0 0,0 3,21H21A2,2 0 0,0 23,19M21,19H3V4.97H21V19Z",
   close: "M19,6.41L17.59,5L12,10.59L6.41,5L5,6.41L10.59,12L5,17.59L6.41,19L12,13.41L17.59,19L19,17.59L13.41,12L19,6.41Z",
   alert: "M13 14H11V9H13M13 18H11V16H13M1 21H23L12 2L1 21Z",
+  minus: "M19,13H5V11H19V13Z",
+  camera_switch:
+    "M20 4H16.8L15 2H9L7.2 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6C22 4.9 21.1 4 20 4M9.9 4H14.1L15.9 6H20V18H4V6H8.1M15 11H9V8.5L5.5 12L9 15.5V13H15V15.5L18.5 12L15 8.5V11Z",
   film: "M18,9H16V7H18M18,13H16V11H18M18,17H16V15H18M8,9H6V7H8M8,13H6V11H8M8,17H6V15H8M18,3V5H16V3H8V5H6V3H4V21H6V19H8V21H16V19H18V21H20V3H18Z",
   send: "M2,21L23,12L2,3V10L17,12L2,14V21Z",
 };

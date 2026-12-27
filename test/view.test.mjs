@@ -454,3 +454,143 @@ test("Live once the stream shows; Connecting before its first frame and when it 
   assert.equal(await page.evaluate(() => sessions.join()), RTC, "the same session");
   await page.close();
 });
+
+// A second lens on the door's device: Tapo's telephoto, or UniFi Protect's package camera
+const twoLenses = async (page, platform = "tapo_cameras", id = "camera.door_tele", translation_key = "telephoto") => {
+  await page.evaluate(
+    ({ platform, id, translation_key }) => {
+      const own = (e, more = {}) => ({ [e]: { ...hass.entities["camera.door"], entity_id: e, platform, ...more } });
+      push({ [id]: st(id, "idle", { ...hass.states["camera.door"].attributes, friendly_name: "Second" }) }, { entities: { ...hass.entities, ...own("camera.door"), ...own(id, { translation_key }) } });
+    },
+    { platform, id, translation_key },
+  );
+  await page.clock.runFor(100);
+};
+const lenses = (page) =>
+  page.evaluate(() => ({
+    large: player()?.entityid ?? $("img[data-cam]")?.dataset.cam,
+    inset: $(".inset")?.offsetWidth ? $(".lname").textContent : null,
+    pill: $(".lpill")?.offsetWidth ? $(".lpill").title : null,
+  }));
+
+test("dual lens camera: the other lens a still picture over the picture, swapped by a tap, folded by its button", { skip }, async () => {
+  let page = await open();
+  await twoLenses(page);
+  const wide = { large: "camera.door", inset: "Tele", pill: null };
+  const tele = { large: "camera.door_tele", inset: "Wide", pill: null };
+  assert.deepEqual(await lenses(page), wide, "on the snapshot too");
+  await tap(page, ".inset");
+  assert.deepEqual(await lenses(page), tele);
+  assert.deepEqual(await page.evaluate(() => sessions), [], "a tap on it opens no live view");
+  await tap(page, ".inset");
+  await live(page);
+  const inset = await page.evaluateHandle(() => $(".inset"));
+  await tap(page, ".inset");
+  await page.clock.runFor(100);
+  assert.deepEqual(await lenses(page), tele);
+  assert.equal(await page.evaluate(() => sessions.filter((s) => s === "ha-web-rtc-player").length - sessions.filter((s) => s === "-ha-web-rtc-player").length), 1, "one stream");
+  assert.equal(await page.evaluate((b) => b === $(".inset"), inset), true);
+  // Its picture taken again, never while it is folded
+  const src = () => page.evaluate(() => el._lens2._timer !== null);
+  assert.equal(await src(), true);
+  await noFullscreen(page);
+  await tap(page, '[data-action="full"]');
+  await page.clock.runFor(100);
+  await tap(page, ".lfold");
+  assert.deepEqual([await lenses(page), await src()], [{ ...tele, inset: null, pill: "Show Wide" }, false]);
+  // Held: the lenses swap, still folded
+  await page.evaluate(() => $(".lpill").dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, pointerId: 1 })));
+  await page.clock.runFor(600);
+  await page.evaluate(() => $(".lpill").dispatchEvent(new PointerEvent("pointerup", { bubbles: true, composed: true, pointerId: 1 })));
+  await tap(page, ".lpill");
+  await page.clock.runFor(100);
+  assert.deepEqual(await lenses(page), { ...wide, inset: null, pill: "Show Tele" });
+  await tap(page, ".lpill");
+  assert.deepEqual(await lenses(page), wide);
+  assert.equal(await page.evaluate(() => $(".cam").classList.contains("full")), true);
+  await page.evaluate(() => el.remove());
+  assert.equal(await src(), false);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+  page = await open({ second_lens: false });
+  await twoLenses(page);
+  assert.deepEqual(await lenses(page), { large: "camera.door", inset: null, pill: null });
+  await page.close();
+});
+
+test("the package camera of a UniFi Protect doorbell is its second lens; another camera is set with second_lens", { skip }, async () => {
+  let page = await open();
+  await twoLenses(page, "unifiprotect", "camera.a_door_package_camera", null);
+  assert.deepEqual(await lenses(page), { large: "camera.door", inset: "Parcels", pill: null });
+  await page.close();
+  page = await open({ second_lens: "camera.garden" }, { width: 300 });
+  await page.evaluate(() => push({ "camera.garden": st("camera.garden", "idle", hass.states["camera.door"].attributes) }));
+  // Too narrow for its picture: a tap on the button swaps
+  assert.deepEqual(await lenses(page), { large: "camera.door", inset: null, pill: "Show Lens 2" });
+  await tap(page, ".lpill");
+  assert.deepEqual(await lenses(page), { large: "camera.garden", inset: null, pill: "Show Lens 1" });
+  await page.close();
+});
+
+test("hold to talk: another finger let go does not end it, its own does; swapping the lenses closes the microphone", { skip }, async () => {
+  const page = await open();
+  await twoLenses(page);
+  await live(page);
+  const fire = (type, pointerId, sel) =>
+    page.evaluate(({ type, pointerId, sel }) => void (sel ? $(sel) : window).dispatchEvent(new PointerEvent(type, { bubbles: true, composed: true, cancelable: true, button: 0, pointerId })), { type, pointerId, sel });
+  const talks = () => page.evaluate(() => talks.join());
+  await fire("pointerdown", 1, ".talk");
+  await fire("pointerup", 2);
+  assert.equal(await talks(), "on");
+  await fire("pointerup", 1);
+  await page.clock.runFor(50);
+  assert.equal(await talks(), "on,off");
+  await fire("pointerdown", 1, ".talk");
+  await page.evaluate(() => el._swapLens());
+  assert.equal(await talks(), "on,off,on,off");
+  await page.close();
+});
+
+test("out of fullscreen, the page is where it was", { skip }, async () => {
+  for (const native of [true, false]) {
+    const page = await open({ show_details: false, show_history: false, show_actions: false });
+    await live(page);
+    if (!native) await noFullscreen(page);
+    await page.evaluate(() => {
+      // Safari puts nothing back by itself
+      document.scrollingElement.style.overflowAnchor = "none";
+      document.body.insertAdjacentHTML("afterbegin", '<div style="height:2000px"></div>');
+      scrollTo(0, 1e6);
+    });
+    const y = [await page.evaluate(() => scrollY)];
+    for (const on of [true, false]) {
+      await page.evaluate((on) => el._toggleFull(on), on);
+      await page.clock.runFor(100);
+      y.push(await page.evaluate(() => scrollY));
+    }
+    assert.ok(y[1] < y[0], "the page closed up");
+    assert.equal(y[2], y[0], String(native));
+    await page.close();
+  }
+});
+
+test("the lenses are read once per registry, however many cameras; the second one's words are not written again", { skip }, async () => {
+  const page = await open();
+  await twoLenses(page, "unifiprotect", "camera.door_package_camera", null);
+  const r = await page.evaluate(async () => {
+    let reads = 0;
+    const own = { ...hass.entities };
+    for (let i = 0; i < 12; i++) own[`camera.u${i}`] = { entity_id: `camera.u${i}`, device_id: `u${i}`, platform: "unifiprotect" };
+    const entities = new Proxy(own, { ownKeys: (t) => (reads++, Reflect.ownKeys(t)) });
+    push({}, { entities });
+    const first = reads;
+    let writes = 0;
+    new MutationObserver((l) => (writes += l.length)).observe($(".lens2"), { subtree: true, childList: true, characterData: true, attributeFilter: ["title"] });
+    for (let i = 0; i < 10; i++) push({ "camera.door_package_camera": { ...hass.states["camera.door_package_camera"], last_updated: String(i) } });
+    await Promise.resolve();
+    return { first, again: reads - first, writes };
+  });
+  assert.ok(r.first < 10, `the whole registry read ${r.first} times`);
+  assert.deepEqual([r.again, r.writes], [0, 0]);
+  await page.close();
+});

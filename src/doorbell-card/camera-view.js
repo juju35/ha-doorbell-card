@@ -2,16 +2,17 @@
 // The camera on the card: live view, fullscreen, zoom, HD / SD, recordings
 // ---------------------------------------------------------------------------
 import { cameraStreams } from "./camera-streams.js";
-import { DEFAULT_COLLAPSED, DEFAULT_OVERLAY_SECONDS, HOLD_OPEN_MS, ICONS, LIVE_LEAVE_MS, LIVE_MAX_MS, OPENING_MS } from "./constants.js";
+import { DEFAULT_COLLAPSED, DEFAULT_OVERLAY_SECONDS, HOLD_OPEN_MS, ICONS, LIVE_LEAVE_MS, LIVE_MAX_MS, OPENING_MS, SECOND_LENS_MS } from "./constants.js";
+import { DbLensInset, dbLensName, dbLensView } from "./dual-lens.js";
 import { dbFrigate, dbFrigateSource, dbGone, dbIsFrigate } from "./frigate.js";
-import { domainOf, esc, svgIcon, valid } from "./helpers.js";
+import { domainOf, esc, freshUrl, svgIcon, valid } from "./helpers.js";
 import { dbFindMedia } from "./live-player.js";
 import { dbWatchPlay } from "./play-watch.js";
 import { dbRecConf, dbRecSources, dbRecTapo } from "./recordings-source.js";
 import { findDevice } from "./registry-based-resolution.js";
 import { DB_CLIPS_REFETCH_MS, dbRingClip, dbRingDays } from "./ring-clips.js";
 import { DbVideoIdle } from "./video-idle.js";
-import { DB_DOUBLE_TAP_MS, DbVideoZoom } from "./video-zoom.js";
+import { DB_DOUBLE_TAP_MS, DbVideoZoom, dbKeepScroll } from "./video-zoom.js";
 import { rcOn } from "./in-place-redraw.js";
 
 // The HD / SD choice of this browser, for the cameras that give both streams (a camera's own select keeps its own).
@@ -19,8 +20,9 @@ export const DB_QUALITY_KEY = "doorbell-card-quality";
 // What `hide_overlay` may leave out of the live view.
 export const DB_OVERLAY = ["live", "quality", "sound", "pip", "details", "full", "talk", "open"];
 
-// The camera the card was asked for: a Frigate one stays it while its native camera stands for it.
-export const cameraKey = (dev) => dev.roles.frigate || dev.roles.camera;
+// The camera the card was asked for: a Frigate one stays it while its native camera stands for it, and a dual lens one
+// whichever lens is large.
+export const cameraKey = (dev) => dev.roles.frigate || dev.roles.first_lens || dev.roles.camera;
 
 export const CameraView = (Base) =>
   class extends Base {
@@ -332,6 +334,7 @@ export const CameraView = (Base) =>
       const cam = this._camEl;
       if (on) {
         if (!dev || !cam?.isConnected || !this._stream) return;
+        this._back = dbKeepScroll(cam);
         this._full = true;
         this._pseudo = !(cam.requestFullscreen && document.fullscreenEnabled);
         if (!this._pseudo) {
@@ -361,6 +364,7 @@ export const CameraView = (Base) =>
       }
       this._idle?.wake();
       this._redraw();
+      if (!this._full) this._back?.();
       this._stayOver();
     }
 
@@ -448,6 +452,51 @@ export const CameraView = (Base) =>
       this._wake(false);
       this._dropStream();
       this._fullQuality(false);
+    }
+
+    // ---- The second lens (ha-camera's, dual-lens.js) -----------------------
+
+    // Over the picture, live or not; `on`: the card is on screen.
+    _syncLens2(on) {
+      const slot = this.shadowRoot.querySelector?.('[data-keep="lens2"]');
+      if (!slot) {
+        this._lens2?.stop();
+        this._lens2?.el.remove();
+        return;
+      }
+      const { dev } = findDevice(this._hass, this._config);
+      const small = dev?.roles.small_lens;
+      this._lens2 ??= new DbLensInset(this, { swap: () => this._swapLens(), fold: (fold) => this._foldLens(fold), url: (at) => this._lensStill(at) }, SECOND_LENS_MS);
+      if (this._lens2.el.parentNode !== slot) slot.appendChild(this._lens2.el);
+      const say = (k, vars) => this._t(k, vars);
+      this._lens2.render(small ? dbLensName(say, this._hass, small, small === dev.roles.first_lens ? 1 : 2) : "", small && dbLensView(dev.roles.first_lens).fold, say);
+      this._lens2.sync(on && !!small);
+    }
+
+    // Its still picture, `at` a time; null while it is unavailable
+    _lensStill(at) {
+      const s = this._s(findDevice(this._hass, this._config).dev?.roles.small_lens);
+      return s && !dbGone(s) && s.attributes?.entity_picture ? freshUrl(s.attributes.entity_picture, at) : null;
+    }
+
+    _foldLens(fold) {
+      dbLensView(findDevice(this._hass, this._config).dev.roles.first_lens, { fold });
+      this._syncLens2(true);
+      // The button pressed is gone: the focus goes to the one in its place
+      this._lens2.el.querySelector(fold ? ".lpill" : ".inset").focus({ preventScroll: true });
+    }
+
+    // The other lens large, live if the first one was; the sound stays as it is
+    async _swapLens() {
+      const first = findDevice(this._hass, this._config).dev?.roles.first_lens;
+      if (!first) return;
+      if (this._pipOn()) await this._pip();
+      this._holdEnd();
+      this._stopTalk();
+      this._dropTap();
+      if (this._zoomIn?.k > 1) this._zoomIn.reset();
+      dbLensView(first, { swap: !dbLensView(first).swap });
+      this._redraw();
     }
 
     // ---- Talk ------------------------------------------------------------
@@ -577,6 +626,7 @@ export const CameraView = (Base) =>
         ${this._cameraSlot(dev)}
         ${tap && !live ? `<span class="glass play">${svgIcon(ICONS.play)}</span>` : ""}
         ${live ? `<button class="glass unzoom" data-action="unzoom" title="${esc(this._t("zoom_reset"))}" aria-label="${esc(this._t("zoom_reset"))}" hidden></button>` : ""}
+        ${dev.roles.small_lens ? '<div data-keep="lens2"></div>' : ""}
         ${left ? `<div class="tl">${left}</div>` : ""}
         ${right ? `<div class="tr">${right}</div>` : ""}
         <div class="low">${notes ? `<div class="notes">${notes}</div>` : ""}${live ? this._liveControls(dev) : ""}</div>
@@ -591,7 +641,7 @@ export const CameraView = (Base) =>
       else if (action === "picture") this._tapPicture(ev);
       else if (action === "replay") this._openReplay(Number(el.dataset.ms));
       else if (action === "replay_close") this._closeReplay();
-      else if (!["live_close", "full", "sound", "pip", "unzoom", "quality", "details"].includes(action)) return false;
+      else if (!["live_close", "full", "sound", "pip", "unzoom", "quality", "details", "lens_swap", "lens_fold", "lens_open"].includes(action)) return false;
       // Faded, a button cannot be pressed: the tap only brings it back
       else if (this._idle?.revealed && ev.detail && this._camEl?.contains(el)) return true;
       else if (action === "live_close") this._setLive(null, false);
@@ -599,6 +649,9 @@ export const CameraView = (Base) =>
       else if (action === "pip") this._pip();
       else if (action === "unzoom") this._zoomIn?.reset();
       else if (action === "quality") this._setQuality(dev, el.dataset.quality);
+      else if (action === "lens_swap") this._swapLens();
+      else if (action === "lens_fold") this._foldLens(true);
+      else if (action === "lens_open") this._lens2.open();
       else if (action === "details") this._moreInfo(el.dataset.entity);
       else {
         this._sound = this._quiet(dev);
@@ -620,7 +673,7 @@ export const CameraView = (Base) =>
       const c = this._config;
       const entity = dev?.roles.camera;
       if (!entity || !this._hass?.callWS || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false)) return null;
-      const found = [dev.roles.camera, dev.roles.frigate, dev.roles.native].map((id) => id && dbRecTapo(this._hass, id)).find(Boolean);
+      const found = [dev.roles.first_lens, dev.roles.camera, dev.roles.frigate, dev.roles.native].map((id) => id && dbRecTapo(this._hass, id)).find(Boolean);
       const recordings = dbRecConf(c.recordings) || found;
       return dbRecSources(this._hass, [{ key: cameraKey(dev), name: "", recordings }], () => this._redraw())[0] ?? null;
     }

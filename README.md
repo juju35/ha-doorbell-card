@@ -41,6 +41,7 @@ The cards work on top of the integrations you already use — [Ring](https://www
 - Header icon in a tinted round badge taking the color of the state, and a status chip on the title line: **Ringing** (orange), **Person** / **Motion** (blue), **Door unlocked** (orange), **Idle** (green), **Offline** (red)
 - Camera preview: snapshot refreshed every 10 seconds (`refresh_interval`), or the live stream (`camera_view: live`); its frame glows and a banner says someone is at the door while it rings. A tap on the snapshot opens the live view (with its sound; its cross, a click elsewhere or 5 minutes bring the snapshot back), where **Hold to talk** speaks through the doorbell (Home Assistant's own two-way audio: a camera that supports it over WebRTC, on an HTTPS page) and **Hold to open** opens the door after a second held (a ring fills, no confirmation). `live_on_tap: false` keeps the camera's more-info dialog on a tap
 - On the live view, as on [ha-camera](https://github.com/juju35/ha-camera): a tap opens **fullscreen** (another one leaves it), where **Hold to talk** and **Hold to open** become an intercom's large round buttons; a double tap, two fingers or a trackpad pinch **zoom in**; sound, picture in picture and **HD | SD** when the doorbell has both streams. The buttons fade out after 5 seconds (`overlay_timeout`), but the two you hold
+- **Doorbells with a second lens** (UniFi Protect's package camera; as on ha-camera, Tapo's and Reolink's dual lens cameras): one lens is large, the other a small **still picture** over it, taken again every 10 seconds, so that the doorbell plays **one stream**. Tap the small picture to swap the lenses; its − button folds it into a button that brings it back (held, it swaps the lenses at once). On a picture narrower than 340 px there is only that button, and a tap swaps the lenses. This browser remembers your choice
 - [Frigate](#frigate) cameras: its sub-stream in SD, and the doorbell's own camera while Frigate is unavailable
 - [Recordings](#recordings): the camera's own on a timeline, and **Watch** next to each ring that was filmed
 - Last visitor: time, day and how long ago, with its snapshot (taken by the card when the ring arrives, or the integration's snapshot image)
@@ -235,6 +236,7 @@ Every entity is found on the device; these options replace what was found, or co
 | Option | Domains | Found from |
 |---|---|---|
 | `camera` | `camera` | The device's camera (its main stream before a "clear" or snapshot one) |
+| `second_lens` | `camera` | The other lens of the camera: the package camera of a UniFi Protect doorbell, the second lens of a Tapo Cameras or Reolink camera; `false` (YAML) for none |
 | `doorbell` | `event`, `binary_sensor` | An event of device class `doorbell`, else an event or binary sensor named ding, doorbell, visitor, ring, chime, press… |
 | `motion` | `event`, `binary_sensor` | Named motion, else device class `motion` (person, vehicle or package detections that carry this device class are left out) |
 | `person` | `event`, `binary_sensor` | Named person, people, human, face or occupancy (Frigate) |
@@ -285,6 +287,7 @@ The folders are read when the ring history is unfolded and the card on screen, t
 |---|---|
 | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-live.png" alt="live view on the card" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-live-dark.png" alt="live view on the card, dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-fullscreen.png" alt="live view in fullscreen on a phone" width="240"> | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-fullscreen-dark.png" alt="live view in fullscreen on a phone, dark" width="240"> |
+| <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-lens.png" alt="the package camera over the live view" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-lens-dark.png" alt="the package camera over the live view, dark" width="400"> |
 | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-recordings.png" alt="recordings and the rings filmed" width="400"> | <img src="https://raw.githubusercontent.com/juju35/ha-doorbell-card/main/screenshots/card-recordings-dark.png" alt="recordings and the rings filmed, dark" width="400"> |
 
 ### Animations

@@ -10,6 +10,7 @@ import { DoorbellCard } from "./cards.js";
 
 export const ENTITY_FIELDS = [
   ["camera", ["camera"]],
+  ["second_lens", ["camera"]],
   ["doorbell", ["event", "binary_sensor"]],
   ["motion", ["event", "binary_sensor"]],
   ["person", ["event", "binary_sensor"]],
@@ -93,6 +94,8 @@ export class DoorbellEditorBase extends HTMLElement {
         title: tr("opt_entities"),
         icon: "mdi:tune-variant",
         schema: ENTITY_FIELDS.flatMap(([name, domain]) => {
+          // `false`, in YAML: no second lens
+          if (name === "second_lens" && this._config.second_lens === false) return [];
           const field = { name, selector: { entity: { domain } } };
           if (name !== "mute") return [field];
           // mute_inverted: unset (from the switch's name), true or false; a select, as a toggle has no "automatic".

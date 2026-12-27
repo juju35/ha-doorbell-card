@@ -102,11 +102,11 @@ done
 ```
 
 ### Where the code is
-- **ha-camera** — the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt; where most features start. `src/home-camera-card/`: `card.js`, `mini-card.js`, `player-popup.js`, `play-watch.js`, `tile-zoom.js`, `tile-idle.js`, `entity-discovery.js`, `snapshot-helpers.js`, `frigate.js`, `frigate-events.js`, `frigate-timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`; the panel in `src/home-camera-panel/`
-- **ha-security-panel** — the overview and the Cameras tab, copied from ha-camera. `src/security-panel/camera/`: `wall.js`, `play-watch.js`, `zoom.js`, `idle.js`, `entity-discovery.js`, `helpers.js`, `styles.js`, `frigate.js`, `events.js`, `timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
-- **ha-baby-monitor-card** — one camera, live, with fullscreen and pan & tilt. `src/baby-monitor-card.js`; `src/shared/`: `baby.js` (Frigate and its native camera), `play-watch.js`, `video-zoom.js`, `video-idle.js`, `recordings.js`, `recordings-source.js`
-- **ha-doorbell-card** — the doorbell's camera, live after a tap or always, Hold to talk and Hold to open, a ring's recording. `src/doorbell-card/`: `camera-view.js`, `camera-styles.js`, `live-player.js`, `play-watch.js`, `camera-streams.js`, `frigate.js`, `video-zoom.js`, `video-idle.js`, `recordings.js`, `recordings-source.js`, `ring-clips.js`
-- **ha-second-home** — the cameras of the Security card: still pictures, a Live button for the Frigate ones. `src/second-home-panel/`: `camera-zoom.js`, `camera-frigate.js`, `play-watch.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
+- **ha-camera** — the card and the Cameras panel: a grid of live streams, fullscreen, pan & tilt; where most features start. `src/home-camera-card/`: `card.js`, `mini-card.js`, `player-popup.js`, `play-watch.js`, `tile-zoom.js`, `tile-idle.js`, `dual-lens.js`, `talk.js`, `entity-discovery.js`, `snapshot-helpers.js`, `frigate.js`, `frigate-events.js`, `frigate-timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`; the panel in `src/home-camera-panel/`
+- **ha-security-panel** — the overview and the Cameras tab, copied from ha-camera. `src/security-panel/camera/`: `wall.js`, `play-watch.js`, `zoom.js`, `idle.js`, `dual-lens.js`, `talk.js`, `entity-discovery.js`, `helpers.js`, `styles.js`, `frigate.js`, `events.js`, `timeline.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
+- **ha-baby-monitor-card** — one camera, live, with fullscreen and pan & tilt. `src/baby-monitor-card.js`; `src/shared/`: `baby.js` (Frigate and its native camera), `play-watch.js`, `video-zoom.js`, `video-idle.js`, `dual-lens.js`, `talk.js`, `recordings.js`, `recordings-source.js`
+- **ha-doorbell-card** — the doorbell's camera, live after a tap or always, Hold to talk and Hold to open, a ring's recording. `src/doorbell-card/`: `camera-view.js`, `camera-styles.js`, `live-player.js`, `play-watch.js`, `camera-streams.js`, `frigate.js`, `video-zoom.js`, `video-idle.js`, `dual-lens.js`, `recordings.js`, `recordings-source.js`, `ring-clips.js`
+- **ha-second-home** — the cameras of the Security card: the large one live (both of two), copied from ha-security-panel, the others still pictures. `src/second-home-panel/camera/`: `wall.js`, `play-watch.js`, `zoom.js`, `idle.js`, `dual-lens.js`, `talk.js`, `entity-discovery.js`, `helpers.js`, `styles.js`, `frigate.js`; beside it `camera-frigate.js`, `panel.js`, `tabs.js`, `recordings.js`, `recordings-all.js`, `recordings-source.js`
 
 Not in the rule, as they only embed Home Assistant's player without controls of their own: **ha-3d-printer-card** and **ha-mower-card** (`ha-camera-stream`),
 **ha-workshop-panel** (a `picture-entity` card). A bug of the stream itself (kept through a redraw, stopped off screen, two sessions for one camera) is looked for there too.
@@ -116,25 +116,34 @@ CLAUDE.md, and its line into the others'. To find one, search the sources of clo
 GitHub's code search misses repos, so no result there proves nothing.
 
 ### What is the same everywhere
-- Options, by name and default, where a repo has them: `fullscreen_quality` (`hd`), `hide_overlay`, `recordings`, `recordings_admin_only` (`false`), `controls_from` (found by itself),
+- Options, by name and default, where a repo has them: `fullscreen_quality` (`hd`), `hide_overlay`, `optical_zoom`, `second_lens` (found by itself), `recordings`, `recordings_admin_only` (`false`), `controls_from` (found by itself),
   `frigate.player` (`auto`), `frigate.sd_stream` (`{camera}_sub`), `frigate.instance`. In the settings of ha-second-home and
   ha-security-panel, Frigate's are `frigate_player` and `frigate_sd_stream`; the native camera and the instance are found by themselves.
 - Zoom: pinch, or double tap for 2.5×, up to 5×; the zoom level goes back to the whole image.
-- *Live* is said once the stream plays, never before: *Connecting…* (or the spinner, in ha-security-panel) until its first frame and whenever it drops,
+- *Live* is said once the stream plays, never before: *Connecting…* (or the spinner, in ha-security-panel and ha-second-home) until its first frame and whenever it drops,
   told by the player (`play-watch.js`, the same in the five). A still picture is never called live.
+- Optical zoom: − slider + with the arrows, or alone without them; − and + only when the camera does not tell its level.
+- Hold to talk (`talk.js`): the microphone is open while the button is held, whatever the other fingers do; it shows only when the camera takes one over
+  WebRTC, on an HTTPS page, and the camera's sound comes on with it.
+- Dual lens cameras (`dual-lens.js`): one lens large and live, the other a **still picture** over it, never a second stream. A tap swaps them, − folds it into a
+  button; under 340 px the button alone. This browser remembers it, by the camera's first lens.
 - While Frigate is unavailable, its native camera stands in; without one, the image says so.
 - The controls that fade out come back with the next touch, which does nothing else.
+- Out of fullscreen, the page is scrolled where it was (`…KeepScroll`, `…GoFull`, beside the zoom).
 
 ### What differs on purpose — do not "align" it
 | | Where | Why |
 | --- | --- | --- |
 | `overlay_timeout` is `5`, not `0` | ha-doorbell-card | the visitor's face comes first; Hold to talk and Hold to open stay |
-| `camera_view`, `live_on_tap`, Hold to talk, Hold to open, a ring's recording | ha-doorbell-card only | a doorbell's own |
-| No pan & tilt, light, tracking nor siren over the image | ha-doorbell-card | a doorbell does not move |
-| No `hide_overlay` | ha-second-home, ha-security-panel | an option written in YAML, in the cards |
-| No `fullscreen_quality` setting: always `hd` | ha-security-panel | a setting less |
-| No `overlay_timeout`, `fullscreen_quality` nor fullscreen of the live view | ha-second-home | still pictures; Home Assistant's dialog plays the others |
-| `frigate.player: auto` plays the sub-stream | ha-second-home | a second home often has a slow link |
+| `camera_view`, `live_on_tap`, Hold to open, a ring's recording | ha-doorbell-card only | a doorbell's own |
+| Hold to talk with its label, among the buttons that never fade | ha-doorbell-card | a visitor is waiting for an answer |
+| UniFi Protect's package camera is the second lens | ha-doorbell-card | the parcels, on a doorbell |
+| No pan & tilt, optical zoom, light, tracking nor siren over the image | ha-doorbell-card | a doorbell does not move |
+| No `hide_overlay`, `optical_zoom` nor `second_lens` | ha-second-home, ha-security-panel | options written in YAML, in the cards |
+| No `fullscreen_quality` setting: always `hd` | ha-security-panel, ha-second-home | a setting less |
+| No `overlay_timeout`: `camera_names: auto` hides the names and the buttons after 5 s | ha-second-home | one setting for the large camera and the still ones |
+| Always SD on the card, no HD / SD switch there; a camera without a stream asked every 10 s, not every second | ha-second-home | a second home often has a slow link |
+| The camera stops behind Home Assistant's dialog of it | ha-second-home | one stream at a time on a slow link |
 | Frigate's events | ha-camera, ha-security-panel only | the others show one camera, or a summary |
 
 A new difference is written here in the PR that makes it; one that is not in this table is a bug.

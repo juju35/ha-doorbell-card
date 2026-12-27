@@ -59,8 +59,14 @@ export class DoorbellBase extends CameraView(HTMLElement) {
       ev.target.click();
     });
     // "Hold to talk" / "Hold to open" on the live view (#35): pressed with the pointer, or Enter / Space held down.
-    this._onHoldEnd = () => this._holdEnd();
-    this.shadowRoot.addEventListener("pointerdown", (ev) => this._holdStart(ev));
+    // Another finger let go meanwhile ends nothing.
+    this._onHoldEnd = (ev) => {
+      if (ev.pointerId === undefined || ev.pointerId === this._hold?.pointer) this._holdEnd();
+    };
+    this.shadowRoot.addEventListener("pointerdown", (ev) => {
+      if (!ev.button && ev.composedPath().some((n) => n.classList?.contains("lpill"))) this._lens2.press();
+      this._holdStart(ev);
+    });
     this.shadowRoot.addEventListener("keydown", (ev) => {
       if ((ev.key === "Enter" || ev.key === " ") && !ev.repeat) this._holdStart(ev);
     });
@@ -68,7 +74,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
       if (ev.key === "Enter" || ev.key === " ") this._holdEnd();
     });
     this.shadowRoot.addEventListener("contextmenu", (ev) => {
-      if (ev.composedPath().some((n) => n.classList?.contains("hold"))) ev.preventDefault();
+      if (ev.composedPath().some((n) => n.classList?.contains("hold") || n.classList?.contains("lpill"))) ev.preventDefault();
     });
     // Escape closes the popup (as Cancel), listened on the window while it is open.
     this._onKey = (ev) => {
@@ -146,7 +152,10 @@ export class DoorbellBase extends CameraView(HTMLElement) {
         if (w === this._pillWidth) return;
         this._pillWidth = w;
         cancelAnimationFrame(this._pillFrame);
-        this._pillFrame = requestAnimationFrame(() => this._fitPill());
+        this._pillFrame = requestAnimationFrame(() => {
+          this._fitPill();
+          this._lens2?.resized();
+        });
       });
       this._pillResize.observe(this);
     }
@@ -215,6 +224,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     this._popup = null;
     window.removeEventListener("keydown", this._onKey);
     this._observer?.disconnect();
+    this._lens2?.stop();
     this._holdEnd();
     this._stopTalk();
     document.removeEventListener("fullscreenchange", this._onFullChange);
@@ -462,7 +472,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
 
   // Snapshot of the camera at the time of a ring, kept in memory (object URL) for the history and the last visitor.
   _capture(dev, ms) {
-    const url = this._s(dev.roles.camera)?.attributes?.entity_picture;
+    const url = this._s(dev.roles.first_lens ?? dev.roles.camera)?.attributes?.entity_picture;
     const entry = { ms, url: url && String(url).startsWith("data:") ? url : null };
     this._captures = [entry, ...this._captures];
     // The snapshots that drop out of the list free their memory.
@@ -741,7 +751,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     ev.preventDefault();
     const kind = el.dataset.action;
     const key = ev.type === "keydown";
-    this._hold = { kind, el, key };
+    this._hold = { kind, el, key, pointer: ev.pointerId };
     // Under a key held down, the updates wait as under a press (see the constructor): the ring keeps filling.
     if (key) this._pressing = true;
     window.addEventListener("pointerup", this._onHoldEnd, true);
@@ -798,6 +808,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     const slot = this.shadowRoot.querySelector?.("[data-stream]");
     if (hidden || !slot || !this.isConnected) this._dropStream();
     else this._syncStream(slot);
+    this._syncLens2(!hidden && this.isConnected);
     if (hidden) return;
     for (const [key, img] of this._camNodes || []) {
       const id = key.split("|")[0];

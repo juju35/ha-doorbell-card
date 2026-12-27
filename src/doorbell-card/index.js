@@ -8,6 +8,7 @@ import "./picture.js";
 import "./helpers.js";
 import "./frigate.js";
 import "./camera-streams.js";
+import "./dual-lens.js";
 import "./registry-based-resolution.js";
 import "./scene-kit.js";
 import "./scene-porch.js";

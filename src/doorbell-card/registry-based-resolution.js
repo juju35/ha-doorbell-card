@@ -2,7 +2,8 @@
 // Registry-based resolution
 // ---------------------------------------------------------------------------
 import { DETECTION_RE, DOORBELL_RE, MESSAGE_RE, MOTION_RE, MUTE_RE, OPENER_RE, PERSON_FIRST_RE, PERSON_RE, PLATFORMS, SECONDARY_CAMERA_RE } from "./constants.js";
-import { dbGone, dbNative } from "./frigate.js";
+import { dbLensRoles } from "./dual-lens.js";
+import { dbGone, dbIsFrigate, dbNative } from "./frigate.js";
 import { deviceSlugs, domainOf, roleKey } from "./helpers.js";
 
 export const _cache = new WeakMap();
@@ -123,9 +124,12 @@ export const findDevice = (hass, config) => {
   if (!dev) return { error: "no_device" };
   const r = { ...dev.roles };
   for (const [role, opt] of Object.entries(ROLE_OPTIONS)) if (config[opt]) r[role] = config[opt];
+  // Home Assistant 2026.12: the lenses of a Reolink camera are devices of their own, under the camera's
+  if (!r.camera && dev.id) r.camera = [...m.all.values()].find((d) => hass.devices[d.id].parent_device_id === dev.id && d.roles.camera)?.roles.camera;
   // A message entity set by hand replaces the device's message select as well, unless it is one.
   if (config.message_entity) r.message_select = domainOf(config.message_entity) === "select" ? config.message_entity : undefined;
-  return { dev: { ...dev, roles: withNative(hass, config, m, dev, r) } };
+  const all = withNative(hass, config, m, dev, r);
+  return { dev: { ...dev, roles: dbLensRoles(hass, config, all, !!all.frigate || dbIsFrigate(hass, all.camera)) } };
 };
 
 // A Frigate camera: what its device has not (the ring, the battery, the mute switch…) comes from its native camera's,
