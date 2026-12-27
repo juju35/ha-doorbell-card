@@ -129,6 +129,7 @@ GitHub's code search misses repos, so no result there proves nothing.
   button; under 340 px the button alone. This browser remembers it, by the camera's first lens.
 - While Frigate is unavailable, its native camera stands in; without one, the image says so.
 - The controls that fade out come back with the next touch, which does nothing else.
+- Out of fullscreen, the page is scrolled where it was (`…KeepScroll`, `…GoFull`, beside the zoom).
 
 ### What differs on purpose — do not "align" it
 | | Where | Why |
@@ -142,6 +143,7 @@ GitHub's code search misses repos, so no result there proves nothing.
 | No `fullscreen_quality` setting: always `hd` | ha-security-panel, ha-second-home | a setting less |
 | No `overlay_timeout`: `camera_names: auto` hides the names and the buttons after 5 s | ha-second-home | one setting for the large camera and the still ones |
 | Always SD on the card, no HD / SD switch there; a camera without a stream asked every 10 s, not every second | ha-second-home | a second home often has a slow link |
+| The camera stops behind Home Assistant's dialog of it | ha-second-home | one stream at a time on a slow link |
 | Frigate's events | ha-camera, ha-security-panel only | the others show one camera, or a summary |
 
 A new difference is written here in the PR that makes it; one that is not in this table is a bug.
