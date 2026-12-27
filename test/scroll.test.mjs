@@ -81,3 +81,72 @@ test("a redraw keeps the scroll position and the focus", { skip: !browser && "no
     await page.close();
   }
 });
+
+test("with the classic header, a page scrolled to its end stays there when the card is drawn", { skip: !browser && "no Chromium" }, async () => {
+  for (const tag of ["doorbell-card", "doorbell-mini-card"]) {
+    const page = await browser.newPage({ viewport: { width: 500, height: 400 } });
+    await page.clock.setFixedTime(new Date(mock.NOW));
+    await page.setContent('<!doctype html><body style="margin:0"><div style="height:900px"></div></body>');
+    for (const content of [HA_CARD, stringsSource, doorbellCardSource]) await page.addScriptTag({ content });
+    const shot = shots.find((s) => s.type === tag && !s.clicks);
+    const data = { states: mock.states, entities: mock.entities, devices: mock.devices, config: mock.config };
+    const out = await page.evaluate(
+      async ({ tag, config, data }) => {
+        const frames = async (n) => {
+          while (n--) await new Promise(requestAnimationFrame);
+        };
+        document.scrollingElement.style.overflowAnchor = "none";
+        const answer = (map, msg) => structuredClone(map?.[`${msg.type}|${msg.entity_id}`] ?? map?.[msg.type]);
+        const hass = {
+          ...data,
+          language: "en",
+          locale: { language: "en" },
+          themes: {},
+          callService: async () => {},
+          callApi: async (_method, path) => structuredClone(data.api?.[path.split("?")[0].split("/")[0]]) ?? [],
+          callWS: async (msg) => answer(data.ws, msg) ?? {},
+          connection: {
+            subscribeMessage: async (cb, msg) => {
+              const ev = answer(data.subs, msg);
+              if (ev !== undefined) cb(ev);
+              return () => {};
+            },
+          },
+        };
+        const root = document.createElement("div");
+        const above = document.createElement("div");
+        document.body.replaceChildren(root);
+        above.style.height = "900px";
+        // A title as long as the row puts the pill on a line of its own, which it leaves to be measured.
+        const moved = [];
+        for (const width of [300, 400]) {
+          for (const title of ["A quite long title", "A title that is really longer", "The longest title a card has ever had here"]) {
+            root.style.width = `${width}px`;
+            const el = document.createElement(tag);
+            el.setConfig({ type: `custom:${tag}`, ...config, illustration: false, title });
+            const update = (darkMode) => {
+              el.hass = { ...hass, themes: { darkMode } };
+            };
+            update(false);
+            root.replaceChildren(above, el);
+            await frames(4);
+            window.scrollTo(0, 1e6);
+            await frames(2);
+            const before = window.scrollY;
+            const look = (step) => window.scrollY < before && moved.push([step, width, title.length, before - window.scrollY]);
+            update(true);
+            look("drawn");
+            await frames(2);
+            el._fitPill();
+            look("measured");
+            if (el.style.minHeight) moved.push("height left");
+          }
+        }
+        return { moved, scrolled: window.scrollY > 0 };
+      },
+      { tag, config: shot?.config ?? {}, data },
+    );
+    assert.deepEqual(out, { moved: [], scrolled: true }, tag);
+    await page.close();
+  }
+});
