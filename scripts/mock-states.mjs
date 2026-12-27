@@ -37,6 +37,9 @@ export const scene = ({ wall = "#c9b79c", door = "#5b6b7a", floor = "#8d8478", v
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 };
 
+// What a package camera sees: the doormat from above, and a parcel left on it.
+const PARCEL = `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 320 180" preserveAspectRatio="xMidYMid slice"><rect width="320" height="180" fill="#8f979f"/><path d="M0 60h320M0 120h320M110 0v60M210 60v60M90 120v60" stroke="#767e86" stroke-width="2"/><rect x="60" y="52" width="200" height="96" rx="6" fill="#6b5a48"/><rect x="68" y="60" width="184" height="80" rx="4" fill="none" stroke="#8a7560" stroke-width="3"/><g transform="rotate(-9 165 95)"><rect x="118" y="62" width="100" height="70" rx="3" fill="#000" opacity=".25"/><rect x="112" y="56" width="100" height="70" rx="3" fill="#c79a63"/><rect x="154" y="56" width="16" height="70" fill="#a97d48"/><rect x="120" y="100" width="28" height="18" fill="#f4efe6"/></g></svg>`)}`;
+
 const PICTURES = {
   front: scene({ label: "FRONT DOOR", time: "10:46:52" }),
   frontVisitor: scene({ label: "FRONT DOOR", visitor: true, time: "10:46:56" }),
@@ -110,6 +113,7 @@ export const entities = Object.fromEntries([
   ent("sensor.porch_battery", "dev_porch", "ring", null),
   ent("image.porch_snapshot", "dev_porch", "ring", null),
   ent("camera.entrance_high_resolution_channel", "dev_entrance", "unifiprotect", null),
+  ent("camera.entrance_package_camera", "dev_entrance", "unifiprotect", null),
   ent("event.entrance_doorbell", "dev_entrance", "unifiprotect", "doorbell"),
   ent("binary_sensor.entrance_person_detected", "dev_entrance", "unifiprotect", "person_detected"),
   ent("select.entrance_doorbell_text", "dev_entrance", "unifiprotect", "doorbell_text", "config"),
@@ -177,6 +181,11 @@ export const ringing = {
 export const visitor = {
   "camera.front_door_fluent": { attributes: { friendly_name: "Front door", entity_picture: PICTURES.frontVisitor, supported_features: 2 } },
   "camera.front_door_clear": { attributes: { friendly_name: "Front door Clear", entity_picture: PICTURES.frontVisitor, supported_features: 2 } },
+};
+// The package camera of the entrance, left out of the other captures: a parcel at the door.
+export const parcel = {
+  "camera.entrance_package_camera": { entity_id: "camera.entrance_package_camera", state: "idle", attributes: { friendly_name: "Entrance Package camera", entity_picture: PARCEL, supported_features: 2 } },
+  "camera.entrance_high_resolution_channel": { attributes: { friendly_name: "Entrance High resolution", entity_picture: PICTURES.entrance, supported_features: 2 } },
 };
 export const motion = {
   "event.gate_motion": { state: at(0.1), last_changed: at(0.1), last_updated: at(0.1) },

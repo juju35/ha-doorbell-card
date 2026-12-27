@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.6.0 - 2026-12-27
+
+### Features
+- **Doorbells with a second lens** (juju35/ha-camera#174): one lens large, the other a small still picture over it (one stream only), on the card and in fullscreen. A tap on it swaps the lenses, its − button folds it. Found by itself: UniFi Protect's package camera, the dual lens cameras of Tapo Cameras and Reolink. `second_lens` sets it for other cameras, or `false` leaves it out.
+
+### Fixes
+- **Hold to talk** and **Hold to open** no longer end when another finger is let go.
+
 ## 1.5.2 - 2026-12-27
 
 ### Fixes
