@@ -550,3 +550,47 @@ test("hold to talk: another finger let go does not end it, its own does; swappin
   assert.equal(await talks(), "on,off,on,off");
   await page.close();
 });
+
+test("out of fullscreen, the page is where it was", { skip }, async () => {
+  for (const native of [true, false]) {
+    const page = await open({ show_details: false, show_history: false, show_actions: false });
+    await live(page);
+    if (!native) await noFullscreen(page);
+    await page.evaluate(() => {
+      // Safari puts nothing back by itself
+      document.scrollingElement.style.overflowAnchor = "none";
+      document.body.insertAdjacentHTML("afterbegin", '<div style="height:2000px"></div>');
+      scrollTo(0, 1e6);
+    });
+    const y = [await page.evaluate(() => scrollY)];
+    for (const on of [true, false]) {
+      await page.evaluate((on) => el._toggleFull(on), on);
+      await page.clock.runFor(100);
+      y.push(await page.evaluate(() => scrollY));
+    }
+    assert.ok(y[1] < y[0], "the page closed up");
+    assert.equal(y[2], y[0], String(native));
+    await page.close();
+  }
+});
+
+test("the lenses are read once per registry, however many cameras; the second one's words are not written again", { skip }, async () => {
+  const page = await open();
+  await twoLenses(page, "unifiprotect", "camera.door_package_camera", null);
+  const r = await page.evaluate(async () => {
+    let reads = 0;
+    const own = { ...hass.entities };
+    for (let i = 0; i < 12; i++) own[`camera.u${i}`] = { entity_id: `camera.u${i}`, device_id: `u${i}`, platform: "unifiprotect" };
+    const entities = new Proxy(own, { ownKeys: (t) => (reads++, Reflect.ownKeys(t)) });
+    push({}, { entities });
+    const first = reads;
+    let writes = 0;
+    new MutationObserver((l) => (writes += l.length)).observe($(".lens2"), { subtree: true, childList: true, characterData: true, attributeFilter: ["title"] });
+    for (let i = 0; i < 10; i++) push({ "camera.door_package_camera": { ...hass.states["camera.door_package_camera"], last_updated: String(i) } });
+    await Promise.resolve();
+    return { first, again: reads - first, writes };
+  });
+  assert.ok(r.first < 10, `the whole registry read ${r.first} times`);
+  assert.deepEqual([r.again, r.writes], [0, 0]);
+  await page.close();
+});

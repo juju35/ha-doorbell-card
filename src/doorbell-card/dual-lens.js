@@ -7,8 +7,26 @@ import { ICONS } from "./constants.js";
 import { domainOf, svgIcon } from "./helpers.js";
 
 const dbParent = (hass, device) => hass.devices?.[device]?.parent_device_id || null;
+// The cameras of the registry and what is known of their lenses, read once until the registry changes: asked at every
+// state of the home
+const dbLensIndex = new WeakMap();
+const dbLenses = (hass) => {
+  let index = dbLensIndex.get(hass.entities);
+  if (!index || index.devices !== hass.devices) {
+    index = { devices: hass.devices, cameras: Object.values(hass.entities).filter((e) => e.entity_id.startsWith("camera.") && !e.hidden), lens: new Map() };
+    dbLensIndex.set(hass.entities, index);
+  }
+  return index;
+};
+
 // Which lens a camera entity is: { group: the camera's device, n, kind: wide | tele | package | null, name }, null for an ordinary one
 export const dbLensOf = (hass, id) => {
+  if (!hass?.entities) return null;
+  const { lens } = dbLenses(hass);
+  if (!lens.has(id)) lens.set(id, dbReadLens(hass, id));
+  return lens.get(id);
+};
+const dbReadLens = (hass, id) => {
   const entry = hass?.entities?.[id];
   const device = entry?.device_id;
   if (!device || !id.startsWith("camera.")) return null;
@@ -29,7 +47,7 @@ export const dbLensOf = (hass, id) => {
   if (!parcels && !["reolink", "tapo_cameras"].includes(entry.platform)) return null;
   const second = (e) => (parcels ? /_package(_camera)?$/.test(e) : /^(telephoto|autotrack)(_|$)/.test(hass.entities[e]?.translation_key ?? ""));
   if (second(id)) return { group: device, n: 1, kind: parcels ? "package" : "tele", name: "" };
-  const beside = Object.values(hass.entities).some((e) => e.device_id === device && !e.hidden && e.entity_id.startsWith("camera.") && second(e.entity_id));
+  const beside = dbLenses(hass).cameras.some((e) => e.device_id === device && second(e.entity_id));
   return beside ? { group: device, n: 0, kind: "wide", name: "" } : null;
 };
 
@@ -38,8 +56,8 @@ export const dbOtherLens = (hass, id) => {
   const lens = dbLensOf(hass, id);
   if (!lens) return null;
   const stream = (e) => /_(clear|balanced|fluent)(_|$)/.exec(e)?.[1];
-  const others = Object.values(hass.entities)
-    .filter((e) => !e.hidden && !e.entity_id.includes("snapshot") && hass.states[e.entity_id])
+  const others = dbLenses(hass)
+    .cameras.filter((e) => !e.entity_id.includes("snapshot") && hass.states[e.entity_id])
     .map((e) => ({ id: e.entity_id, lens: dbLensOf(hass, e.entity_id) }))
     .filter((e) => e.lens?.group === lens.group && e.lens.n !== lens.n);
   const n = Math.min(...others.map((e) => e.lens.n));
@@ -120,11 +138,15 @@ export class DbLensInset {
     this.el.hidden = !name;
     if (!name) return;
     this.el.classList.toggle("folded", !!folded);
+    const words = ["lens_swap", "lens_fold", "lens_open"].map((key) => say(key, { l: name }));
+    // Drawn again with the same words: nothing is written
+    if (this._said === words.join("|")) return;
+    this._said = words.join("|");
     this.el.querySelector(".lname").textContent = name;
     this.el.querySelector(".lpill > span").textContent = name;
-    for (const [cls, key] of [["inset", "lens_swap"], ["lfold", "lens_fold"], ["lpill", "lens_open"]]) {
+    for (const [i, cls] of ["inset", "lfold", "lpill"].entries()) {
       const b = this.el.querySelector(`.${cls}`);
-      b.title = say(key, { l: name });
+      b.title = words[i];
       b.setAttribute("aria-label", b.title);
     }
   }

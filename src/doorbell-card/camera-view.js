@@ -12,7 +12,7 @@ import { dbRecConf, dbRecSources, dbRecTapo } from "./recordings-source.js";
 import { findDevice } from "./registry-based-resolution.js";
 import { DB_CLIPS_REFETCH_MS, dbRingClip, dbRingDays } from "./ring-clips.js";
 import { DbVideoIdle } from "./video-idle.js";
-import { DB_DOUBLE_TAP_MS, DbVideoZoom } from "./video-zoom.js";
+import { DB_DOUBLE_TAP_MS, DbVideoZoom, dbKeepScroll } from "./video-zoom.js";
 import { rcOn } from "./in-place-redraw.js";
 
 // The HD / SD choice of this browser, for the cameras that give both streams (a camera's own select keeps its own).
@@ -334,6 +334,7 @@ export const CameraView = (Base) =>
       const cam = this._camEl;
       if (on) {
         if (!dev || !cam?.isConnected || !this._stream) return;
+        this._back = dbKeepScroll(cam);
         this._full = true;
         this._pseudo = !(cam.requestFullscreen && document.fullscreenEnabled);
         if (!this._pseudo) {
@@ -363,6 +364,7 @@ export const CameraView = (Base) =>
       }
       this._idle?.wake();
       this._redraw();
+      if (!this._full) this._back?.();
       this._stayOver();
     }
 

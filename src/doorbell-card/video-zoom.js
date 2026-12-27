@@ -8,6 +8,36 @@ export const DB_ZOOM_MAX = 5;
 export const DB_DOUBLE_TAP_MS = 280;
 export const DB_ZOOM_SLOP = 8;
 
+// The page closes up under an element in fullscreen: near its end, it scrolls up. Where everything around `el` is
+// scrolled to, now; the function returned goes back there, once out of fullscreen.
+export function dbKeepScroll(el) {
+  const kept = [];
+  for (let n = el; n; n = n.assignedSlot || n.parentNode || n.host) if (n.scrollTop > 0) kept.push([n, n.scrollTop]);
+  return () => {
+    const put = () => {
+      for (const [n, top] of kept) if (n.scrollTop !== top) n.scrollTo({ top, behavior: "instant" });
+    };
+    put();
+    // The browser puts the element back in the page before this frame is painted, and gives the window its size back a
+    // little later: until then, the page may be too short
+    requestAnimationFrame(put);
+    window.addEventListener("resize", put);
+    setTimeout(() => window.removeEventListener("resize", put), 500);
+  };
+}
+
+// The browser's own fullscreen, the page back in its place on the way out
+export function dbGoFull(el) {
+  const back = dbKeepScroll(el);
+  const left = () => {
+    if (el.matches(":fullscreen")) return;
+    el.removeEventListener("fullscreenchange", left);
+    back();
+  };
+  el.addEventListener("fullscreenchange", left);
+  return el.requestFullscreen().catch(() => el.removeEventListener("fullscreenchange", left));
+}
+
 // What scrolls the page around an element: the first ancestor that scrolls (shadow roots crossed), else the page
 export function dbScroller(el) {
   for (let n = el.parentNode; n; n = n.assignedSlot || n.parentNode || n.host) {

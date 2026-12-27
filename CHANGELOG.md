@@ -7,6 +7,7 @@
 
 ### Fixes
 - **Hold to talk** and **Hold to open** no longer end when another finger is let go.
+- Near the end of a page, leaving fullscreen no longer scrolls the page up: a camera and the recordings.
 
 ## 1.5.2 - 2026-12-27
 
