@@ -392,6 +392,8 @@ test("auto_hide: not while the live view is on or a button held; hidden once don
     const page = await open({ auto_hide: true, auto_hide_duration: 1, camera_view });
     const motion = (on) => page.evaluate((on) => push({ "binary_sensor.door_motion": st("binary_sensor.door_motion", on, { device_class: "motion" }) }), on);
     await motion("on");
+    // Hidden until now: the browser says that the card is on screen in its own time, not in the clock's
+    await page.waitForFunction(() => el._offscreen === false);
     await page.clock.runFor(100);
     if (camera_view === "snapshot") await live(page);
     await page.evaluate(() => $('[data-action="talk"]').dispatchEvent(new PointerEvent("pointerdown", { bubbles: true, composed: true, button: 0 })));
