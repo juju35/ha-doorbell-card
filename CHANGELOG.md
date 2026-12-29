@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.6.1 - 2026-12-29
+
+### Fixes
+- **Reolink** in any language: the HD and SD streams and the two lenses are told by their translation keys, no longer by the English words of their entity ids.
+- A camera whose entity id has *ext* in it (*extérieur*) is no longer taken for Reolink's balanced stream: it keeps its HD / SD switch.
+
 ## 1.6.0 - 2026-12-27
 
 ### Features
