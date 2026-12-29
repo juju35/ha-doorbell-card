@@ -36,6 +36,8 @@ export const SOUND_RE = /(^|_)(button_sound|chime|chime_sound|ringtone|doorbell_
 export const MESSAGE_RE = /(^|_)(message|lcd|lcd_message|doorbell_text|text)(_|$)/;
 // Camera entities that are a second view of the same camera (Reolink "clear" main stream, snapshot archives).
 export const SECONDARY_CAMERA_RE = /(_clear|_snapshots?|_package(_camera)?|_telephoto(_\w+)?|_autotrack(_\w+)?|_ext)$|_lens_[1-9]/;
+// The same by translation key, whatever the language of the entity ids (Reolink: main, ext, snapshots_sub, main_lens_1).
+export const SECONDARY_CAMERA_KEY_RE = /^(main|ext)(_|$)|snapshots|^(telephoto|autotrack)_|_lens_[1-9]/;
 
 export const DEFAULT_COLLAPSED = ["details"];
 export const DEFAULT_RING_SECONDS = 30;

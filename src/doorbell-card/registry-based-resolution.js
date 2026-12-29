@@ -1,7 +1,7 @@
 // ---------------------------------------------------------------------------
 // Registry-based resolution
 // ---------------------------------------------------------------------------
-import { DETECTION_RE, DOORBELL_RE, MESSAGE_RE, MOTION_RE, MUTE_RE, OPENER_RE, PERSON_FIRST_RE, PERSON_RE, PLATFORMS, SECONDARY_CAMERA_RE } from "./constants.js";
+import { DETECTION_RE, DOORBELL_RE, MESSAGE_RE, MOTION_RE, MUTE_RE, OPENER_RE, PERSON_FIRST_RE, PERSON_RE, PLATFORMS, SECONDARY_CAMERA_KEY_RE, SECONDARY_CAMERA_RE } from "./constants.js";
 import { dbLensRoles } from "./dual-lens.js";
 import { dbGone, dbIsFrigate, dbNative } from "./frigate.js";
 import { deviceSlugs, domainOf, roleKey } from "./helpers.js";
@@ -19,7 +19,8 @@ export const roles = (hass, list, slugs = []) => {
   const keyMatch = (re) => (e) => roleKey(e, slugs).split(" ").some((k) => re.test(k));
   // Openers are never configuration or diagnostic entities (restart button, child lock…).
   const primary = (e) => !e.entity_category;
-  const cameras = of("camera").sort((a, b) => SECONDARY_CAMERA_RE.test(a.entity_id) - SECONDARY_CAMERA_RE.test(b.entity_id));
+  const second = (e) => SECONDARY_CAMERA_RE.test(e.entity_id) || SECONDARY_CAMERA_KEY_RE.test(e.translation_key || "");
+  const cameras = of("camera").sort((a, b) => second(a) - second(b));
   const sensors = of("event", "binary_sensor");
   const doorbell =
     pick(sensors, (e) => deviceClassOf(hass, e.entity_id) === "doorbell") ||

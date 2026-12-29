@@ -621,3 +621,13 @@ test("live view (#35): hold to talk uses Home Assistant's microphone when the ca
   card._holdEnd();
   assert.deepEqual(toggles, [1, 0]);
 });
+
+test("a Reolink doorbell named in another language: streams and lenses by translation key", () => {
+  const reg = { "camera.sonnette_net": "main_lens_0", "camera.sonnette_fluide": "sub_lens_0", "camera.sonnette_net_2": "main_lens_1", "camera.sonnette_fluide_2": "sub_lens_1", "camera.sonnette_instantanes": "snapshots_sub_lens_1", "event.sonnette_visiteur": "visitor" };
+  const entities = Object.fromEntries(Object.entries(reg).map(([id, translation_key]) => [id, { entity_id: id, device_id: "d", platform: "reolink", translation_key }]));
+  const hass = { devices: { d: { id: "d", name: "Sonnette" } }, entities, states: Object.fromEntries(Object.keys(reg).map((id) => [id, { entity_id: id, state: "idle", attributes: {} }])) };
+  const { camera } = lib.resolve(hass).all.get("d").roles;
+  assert.equal(camera, "camera.sonnette_fluide");
+  assert.deepEqual({ ...lib.cameraStreams(hass, camera) }, { hd: "camera.sonnette_net", sd: "camera.sonnette_fluide" });
+  assert.equal(lib.dbOtherLens(hass, camera), "camera.sonnette_fluide_2");
+});
