@@ -2,11 +2,52 @@
 // A camera's recordings, read from Home Assistant's media browser: a folder of files (`media-source://…`, or a path in
 // a media folder), a folder per day in it. The days and the hours are read from the names, whatever the integration
 // that writes them; `day_format` and `file_format` say how when they are not guessed right. Tapo Cameras (ha-tapo)
-// lists the SD card's own recordings: found by themselves.
+// and Reolink list their own recordings: found by themselves.
 
 export const DB_REC_BROWSE_MAX = 60; // folders looked into to find the days
 export const DB_REC_DEPTH = 4;
 const DB_REC_TAPO = 'media-source://tapo_cameras';
+const DB_REC_REOLINK = 'media-source://reolink';
+const DB_REC_REOLINK_CAM = /^media-source:\/\/reolink\/CAM\|([^|]+)\|(\d+)$/;
+const DB_REC_REOLINK_RES = /^media-source:\/\/reolink\/RES\|/;
+const DB_REC_REOLINK_EVE = /^media-source:\/\/reolink\/EVE\|/;
+const DB_REC_REOLINK_SWAP = { sub: 'main', main: 'sub', autotrack_sub: 'autotrack_main', autotrack_main: 'autotrack_sub' };
+const DB_REC_TRIGGER_ORDER = ['alert', 'person', 'package', 'vehicle', 'animal'];
+const DB_REC_TRIGGER_MAP = [
+  [/^(intrusion|crossline|linger|taken|forgotten)$/, 'alert'],
+  [/^(person|people|faces?|visitors?)$/, 'person'],
+  [/^packages?$/, 'package'],
+  [/^(vehicles?|cars?|bicycles?|motorcycles?)$/, 'vehicle'],
+  [/^(pets?|animals?|dogs?|cats?)$/, 'animal'],
+];
+export const DB_REC_TRIGGER_ICONS = {
+  alert: 'mdi:shield-alert-outline',
+  person: 'mdi:walk',
+  vehicle: 'mdi:car',
+  animal: 'mdi:paw',
+  package: 'mdi:package-variant-closed',
+};
+
+export function dbRecTriggers(title) {
+  const m = /\d{1,2}:\d{2}:\d{2}\s+\d+:\d{2}:\d{2}\s+(.+)$/.exec(String(title || ''));
+  if (!m) return [];
+  const found = new Set();
+  for (const word of m[1].toLowerCase().match(/[a-z]+/g) || []) {
+    const hit = DB_REC_TRIGGER_MAP.find(([re]) => re.test(word));
+    if (hit) found.add(hit[1]);
+  }
+  return DB_REC_TRIGGER_ORDER.filter((k) => found.has(k));
+}
+
+export function dbRecAltQuality(id) {
+  const m = /^(media-source:\/\/reolink\/FILE\|[^|]+\|[^|]+\|)([^|]+)(\|.+)$/.exec(String(id || ''));
+  if (!m || !DB_REC_REOLINK_SWAP[m[2]]) return null;
+  return `${m[1]}${DB_REC_REOLINK_SWAP[m[2]]}${m[3]}`;
+}
+
+export function dbRecIsHls(url, mime) {
+  return /mpegurl/i.test(mime || '') || /\.m3u8(?:$|\?)/i.test(url || '');
+}
 const dbRecPad = (n) => String(n).padStart(2, '0');
 const dbRecDay = (y, m, d) => {
   const date = new Date(Number(y), Number(m) - 1, Number(d));
@@ -75,8 +116,8 @@ export function dbRecTimes(name, format) {
       if (hit) times.push(dbRecSeconds(+hit[1], +hit[2], 0));
     }
     [start = null, end = null] = times;
-    // A length after the hour: "12:05:10 0:00:21"
-    const length = end === null && /\s(\d):(\d\d):(\d\d)$/.exec(base);
+    // A length after the hour: "12:05:10 0:00:21" or Reolink "12:05:10 0:00:21 Person Motion"
+    const length = end === null && /\s(\d):(\d\d):(\d\d)(?=\D|$)/.exec(base);
     if (start !== null && length) end = start + dbRecSeconds(+length[1], +length[2], +length[3]);
   }
   if (start === null) return null;
@@ -107,6 +148,33 @@ export function dbRecTapo(hass, entity) {
   const device = hass.devices?.[reg.device_id];
   const entry = device?.primary_config_entry || device?.config_entries?.[0];
   return entry ? { path: `${DB_REC_TAPO}/${entry}`, dayFormat: '', fileFormat: '', found: true } : null;
+}
+
+function dbRecLens(hass, entity) {
+  const tk = hass?.entities?.[entity]?.translation_key || '';
+  const m = /_lens_(\d+)(?:_|$)/.exec(tk) || /_lens_(\d+)(?:_|$)/.exec(entity || '');
+  return m ? Number(m[1]) : null;
+}
+
+// Reolink: a camera's own recordings on its SD card, Home Hub or NVR, under media-source://reolink.
+export function dbRecReolink(hass, entity) {
+  const reg = hass?.entities?.[entity];
+  if (reg?.platform !== 'reolink') return null;
+  const device = hass.devices?.[reg.device_id];
+  const entry = device?.primary_config_entry || device?.config_entries?.[0];
+  if (!entry) return null;
+  const lens = dbRecLens(hass, entity);
+  return {
+    path: `${DB_REC_REOLINK}/CAM|${entry}|${lens ?? 0}`,
+    dayFormat: '',
+    fileFormat: '',
+    found: 'reolink',
+    reolink: { entry, device: reg.device_id, parent: device?.parent_device_id || null, lens },
+  };
+}
+
+export function dbRecAuto(hass, entity) {
+  return dbRecTapo(hass, entity) || dbRecReolink(hass, entity);
 }
 
 // Tapo Cameras copies a recording from the camera when it is asked for, and answers once it is whole: 25 s or so for
@@ -143,19 +211,78 @@ export function dbRecTapoLoad(hass, done) {
     .catch(() => {});
 }
 
+// The cameras Reolink lists (those with replay and storage), asked once per page or again after a while without any.
+let dbRecReolinkList = null;
+let dbRecReolinkAt = 0;
+export function dbRecReolinkLoad(hass, done) {
+  if (dbRecReolinkList?.length || Date.now() - dbRecReolinkAt < 300000) return;
+  dbRecReolinkAt = Date.now();
+  dbRecBrowse(hass, DB_REC_REOLINK)
+    .then((node) => {
+      dbRecReolinkList = (node.children || [])
+        .map((c) => {
+          const hit = DB_REC_REOLINK_CAM.exec(c.media_content_id || '');
+          if (!hit) return null;
+          const thumb = /^\/api\/camera_proxy\/(camera\.[^?]+)$/.exec(c.thumbnail || '')?.[1] || '';
+          const reg = thumb ? hass.entities?.[thumb] : null;
+          const device = reg?.device_id || null;
+          const parent = device ? hass.devices?.[device]?.parent_device_id || null : null;
+          return { id: c.media_content_id, entry: hit[1], ch: Number(hit[2]), device, parent, lens: thumb ? dbRecLens(hass, thumb) : null };
+        })
+        .filter(Boolean);
+      if (dbRecReolinkList.length) done();
+    })
+    .catch(() => {});
+}
+
+function dbRecReolinkPath(info) {
+  if (!dbRecReolinkList?.length || !info) return null;
+  const byEntry = dbRecReolinkList.filter((item) => item.entry === info.entry);
+  if (!byEntry.length) return null;
+  const byDev = byEntry.filter((item) => item.device && (item.device === info.device || (info.parent && item.device === info.parent) || (item.parent && (item.parent === info.device || item.parent === info.parent))));
+  if (byDev.length === 1) return byDev[0].id;
+  if (byDev.length > 1) {
+    const match = info.lens !== null ? byDev.find((item) => item.lens === info.lens || item.ch === info.lens) : byDev.find((item) => item.ch === 0);
+    return (match || byDev[0]).id;
+  }
+  if (info.lens !== null) return byEntry.find((item) => item.ch === info.lens)?.id || null;
+  return byEntry.length === 1 ? byEntry[0].id : null;
+}
+
 // The cameras ({ key, name, recordings }) whose recordings can be shown, for db-recordings; `done` is called when the
 // ones found by themselves turn out to be there.
 export function dbRecSources(hass, cams, done) {
-  if (hass?.callWS && cams.some((c) => c.recordings?.found)) dbRecTapoLoad(hass, done);
+  if (hass?.callWS && cams.some((c) => c.recordings?.found === true)) dbRecTapoLoad(hass, done);
+  if (hass?.callWS && cams.some((c) => c.recordings?.found === 'reolink')) dbRecReolinkLoad(hass, done);
   return cams
-    .filter((c) => c.recordings && (!c.recordings.found || dbRecTapoList?.has(c.recordings.path)))
-    .map((c) => ({ key: c.key, title: c.name, path: c.recordings.path, dayFormat: c.recordings.dayFormat, fileFormat: c.recordings.fileFormat }));
+    .map((c) => {
+      if (!c.recordings) return null;
+      const path = !c.recordings.found
+        ? c.recordings.path
+        : c.recordings.found === 'reolink'
+          ? dbRecReolinkPath(c.recordings.reolink)
+          : dbRecTapoList?.has(c.recordings.path)
+            ? c.recordings.path
+            : null;
+      return path ? { c, path } : null;
+    })
+    .filter(Boolean)
+    // Two lenses of one camera sharing one SD card or replay channel appear once
+    .filter((item, i, all) => !item.c.recordings.found || all.findIndex((o) => o.path === item.path) === i)
+    .map(({ c, path }) => ({ key: c.key, title: c.name, path, dayFormat: c.recordings.dayFormat, fileFormat: c.recordings.fileFormat, ...(c.storage ? { storage: c.storage } : {}) }));
 }
 
 export const dbRecBrowse = (hass, id) => hass.callWS({ type: 'media_source/browse_media', media_content_id: id });
 const dbRecIsFolder = (node) => !!node.can_expand;
 const dbRecIsVideo = (node) => !!node.can_play && !dbRecIsImage(node);
 const dbRecIsImage = (node) => node.media_class === 'image' || /^image/.test(node.media_content_type || '');
+
+// Reolink lists multiple playback streams under CAM| (sub, main, autotrack_*): pick one, preferring sub (H.264).
+function dbRecReolinkRes(children) {
+  const res = children.filter((c) => dbRecIsFolder(c) && DB_REC_REOLINK_RES.test(c.media_content_id || ''));
+  if (!res.length) return null;
+  return res.find((c) => c.media_content_id.endsWith('|sub')) || res.find((c) => c.media_content_id.endsWith('|main')) || res[0];
+}
 
 // The days of a camera, the latest first: [{ day, folders, clips }]. `folders` are looked into when the day is shown;
 // `clips` are files that say their day themselves, met on the way. Folders of a year, a month and a day work too, and
@@ -182,7 +309,13 @@ export async function dbRecDays(hass, conf) {
     const next = [];
     nodes.forEach((node, i) => {
       const { y, m } = asked[i];
-      for (const child of node.children || []) {
+      const children = node.children || [];
+      const res = dbRecReolinkRes(children);
+      if (res) {
+        next.push({ id: res.media_content_id, y, m });
+        return;
+      }
+      for (const child of children) {
         const name = child.title || '';
         const n = /^\d{1,4}$/.test(name) ? Number(name) : null;
         if (!dbRecIsFolder(child)) {
@@ -211,13 +344,16 @@ export async function dbRecClips(hass, conf, day) {
     const nodes = await Promise.all(folders.slice(0, 48).map((id) => dbRecBrowse(hass, id)));
     const children = nodes.flatMap((n) => n.children || []);
     files.push(...children.filter((c) => !dbRecIsFolder(c)));
-    folders = children.filter(dbRecIsFolder).map((c) => c.media_content_id);
+    folders = children.filter((c) => dbRecIsFolder(c) && !DB_REC_REOLINK_EVE.test(c.media_content_id || '')).map((c) => c.media_content_id);
   }
   const timed = files.map((f) => ({ f, t: dbRecTimes(f.title || '', conf.fileFormat) })).filter((x) => x.t);
   const images = new Map(timed.filter((x) => dbRecIsImage(x.f)).map((x) => [x.t.start, x.f.media_content_id]));
   return timed
     .filter((x) => dbRecIsVideo(x.f))
-    .map(({ f, t }) => ({ id: f.media_content_id, day: day.day, start: t.start, end: t.end, image: images.get(t.start) || null, thumbnail: f.thumbnail || null }))
+    .map(({ f, t }) => {
+      const triggers = dbRecTriggers(f.title);
+      return { id: f.media_content_id, day: day.day, start: t.start, end: t.end, image: images.get(t.start) || null, thumbnail: f.thumbnail || null, ...(triggers.length ? { triggers } : {}) };
+    })
     .sort((a, b) => a.start - b.start);
 }
 
@@ -231,4 +367,44 @@ export function dbRecAt(clips, moment, slack = 0) {
   const near = clips.filter((c) => gap(c) <= slack).sort((a, b) => gap(a) - gap(b))[0];
   const clip = near || clips.find((c) => c.start > moment) || clips.at(-1);
   return clip ? { clip, offset: 0 } : null;
+}
+
+// How full the storage of a Reolink camera is, a sensor of its device: looked for once per registry.
+const dbRecStored = new WeakMap();
+export function dbRecStorage(hass, entity) {
+  const reg = hass?.entities;
+  const device = reg?.[entity]?.device_id;
+  if (!device) return null;
+  const kept = dbRecStored.get(reg) || dbRecStored.set(reg, new Map()).get(reg);
+  if (!kept.has(device)) {
+    const own = Object.values(reg).filter((e) => e.device_id === device && e.entity_id.startsWith('sensor.'));
+    const is = (key) => own.find((e) => e.entity_id.endsWith(`_${key}`) || e.translation_key === key)?.entity_id;
+    kept.set(device, is('sd_storage') || is('hdd_storage') || null);
+  }
+  return kept.get(device);
+}
+
+// The player of the streamed recordings ships with Home Assistant's picture cards, loaded on demand: building one loads it.
+export async function dbRecPlayer(entity) {
+  const helpers = await window.loadCardHelpers?.();
+  if (!helpers) return;
+  helpers.createCardElement({ type: 'picture-entity', entity, camera_view: 'live' });
+  await Promise.race([customElements.whenDefined('ha-hls-player'), new Promise((r) => setTimeout(r, 15000))]);
+}
+
+// The address of a picture behind Home Assistant's sign-in, signed for <img> and <video>.
+const dbRecSignedCache = new Map();
+export async function dbRecSigned(hass, path) {
+  const hit = dbRecSignedCache.get(path);
+  if (hit && hit.until > Date.now()) return hit.url;
+  const { path: signed } = await hass.callWS({ type: 'auth/sign_path', path, expires: 3600 });
+  const url = hass.hassUrl ? hass.hassUrl(signed) : signed;
+  // A long session asks for many thumbnails: the expired paths go first, then the oldest
+  if (dbRecSignedCache.size >= 500) {
+    const now = Date.now();
+    for (const [k, v] of dbRecSignedCache) if (v.until <= now) dbRecSignedCache.delete(k);
+    while (dbRecSignedCache.size >= 500) dbRecSignedCache.delete(dbRecSignedCache.keys().next().value);
+  }
+  dbRecSignedCache.set(path, { url, until: Date.now() + 50 * 60000 });
+  return url;
 }

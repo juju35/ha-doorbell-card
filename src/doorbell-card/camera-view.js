@@ -8,7 +8,7 @@ import { dbFrigate, dbFrigateSource, dbGone, dbIsFrigate } from "./frigate.js";
 import { domainOf, esc, freshUrl, svgIcon, valid } from "./helpers.js";
 import { dbFindMedia } from "./live-player.js";
 import { dbWatchPlay } from "./play-watch.js";
-import { dbRecConf, dbRecSources, dbRecTapo } from "./recordings-source.js";
+import { dbRecAuto, dbRecConf, dbRecSources, dbRecStorage } from "./recordings-source.js";
 import { findDevice } from "./registry-based-resolution.js";
 import { DB_CLIPS_REFETCH_MS, dbRingClip, dbRingDays } from "./ring-clips.js";
 import { DbVideoIdle } from "./video-idle.js";
@@ -668,14 +668,15 @@ export const CameraView = (Base) =>
 
     // ---- Recordings (juju35/ha-camera#151) -------------------------------
 
-    // Where the camera's recordings are: the folder set in `recordings`, else the SD card's own with Tapo Cameras.
+    // Where the camera's recordings are: the folder set in `recordings`, else the camera's own storage with Tapo Cameras or Reolink.
     _recSource(dev) {
       const c = this._config;
       const entity = dev?.roles.camera;
       if (!entity || !this._hass?.callWS || c.recordings === false || (c.recordings_admin_only && this._hass.user?.is_admin === false)) return null;
-      const found = [dev.roles.first_lens, dev.roles.camera, dev.roles.frigate, dev.roles.native].map((id) => id && dbRecTapo(this._hass, id)).find(Boolean);
+      const found = [dev.roles.first_lens, dev.roles.camera, dev.roles.frigate, dev.roles.native].map((id) => id && dbRecAuto(this._hass, id)).find(Boolean);
+      const storage = [dev.roles.camera, dev.roles.native].map((id) => dbRecStorage(this._hass, id)).find(Boolean);
       const recordings = dbRecConf(c.recordings) || found;
-      return dbRecSources(this._hass, [{ key: cameraKey(dev), name: "", recordings }], () => this._redraw())[0] ?? null;
+      return dbRecSources(this._hass, [{ key: cameraKey(dev), name: "", recordings, storage }], () => this._redraw())[0] ?? null;
     }
 
     // Folded at first, whatever `collapsed` says: nothing is asked before it is unfolded.

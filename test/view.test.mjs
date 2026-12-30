@@ -261,6 +261,66 @@ test("recordings: a ring is watched in the camera's place, one without says so; 
   await page.close();
 });
 
+test("recordings: Reolink's are found by themselves, a ring plays as a stream; a filter, the storage, the keyboard, one row on a phone", { skip }, async () => {
+  const page = await open({}, { width: 360 });
+  await page.evaluate(() => {
+    const dir = (title, id) => ({ title, media_content_id: `media-source://reolink/${id}`, can_expand: true });
+    const file = (from, to, what) => {
+      const s = (t) => t.replace(/:/g, "");
+      const at = (t) => t.split(":").reduce((a, b) => a * 60 + Number(b), 0);
+      return { title: `${from} 0:00:${String(at(to) - at(from)).padStart(2, "0")} ${what}`, media_content_id: `media-source://reolink/FILE|E|0|sub|x.mp4|20261113${s(from)}|20261113${s(to)}`, can_play: true, media_class: "video" };
+    };
+    const tree = {
+      "": [{ ...dir("Door", "CAM|E|0"), thumbnail: "/api/camera_proxy/camera.door" }],
+      "/CAM|E|0": [dir("Low resolution", "RES|E|0|sub")],
+      "/RES|E|0|sub": [dir("2026/11/13", "DAY|E|0|sub|2026|11|13")],
+      "/DAY|E|0|sub|2026|11|13": [file("08:15:00", "08:15:40", "Person"), file("10:41:50", "10:42:30", "Vehicle")],
+    };
+    hass.ws["media_source/browse_media"] = (m) => ({ children: tree[m.media_content_id.replace("media-source://reolink", "")] ?? [] });
+    hass.ws["media_source/resolve_media"] = () => ({ url: "/api/reolink/hls/E/t/master.m3u8", mime_type: "application/x-mpegURL" });
+    // A browser that does not play these streams by itself: Home Assistant's player does
+    HTMLMediaElement.prototype.canPlayType = () => "";
+    hass.config = { time_zone: "UTC" };
+    hass.devices = { d: { ...hass.devices.d, primary_config_entry: "E" } };
+    hass.entities = { ...hass.entities, "sensor.door_sd_storage": { entity_id: "sensor.door_sd_storage", device_id: "d", platform: "reolink" } };
+    push({ "sensor.door_sd_storage": st("sensor.door_sd_storage", "63", { unit_of_measurement: "%" }) });
+  });
+  await page.clock.runFor(200);
+  await tap(page, '[data-section="recordings"]');
+  await page.clock.runFor(200);
+  const r = await page.evaluate(() => {
+    const rec = $(".rec db-recordings");
+    const q = (s) => [...rec.shadowRoot.querySelectorAll(s)];
+    for (const i of q(".ctl ha-icon")) i.style.cssText = "display:block;width:22px;height:22px";
+    const tops = new Set(q(".ctl button:not([hidden])").map((b) => Math.round(b.getBoundingClientRect().top)));
+    const all = q(".clip").length;
+    q('[data-trig="person"]')[0].click();
+    return [all, q(".clip").length, q(".stor")[0].textContent.trim(), tops.size, rec._clip.id.includes("|sub|")];
+  });
+  assert.deepEqual(r, [2, 1, "63%", 1, true]);
+  const full = await page.evaluate(() => {
+    const rec = $(".rec db-recordings");
+    let n = 0;
+    rec._full = () => n++;
+    const press = (o) => rec.shadowRoot.querySelector(".stage").dispatchEvent(new KeyboardEvent("keydown", { key: "f", bubbles: true, composed: true, cancelable: true, ...o }));
+    press({ ctrlKey: true });
+    press({});
+    return n;
+  });
+  assert.equal(full, 1);
+  // The ring of 10:42, played as a stream in the camera's place, alone
+  await tap(page, '[data-action="replay"]');
+  await page.clock.runFor(300);
+  const ring = await page.evaluate(() => {
+    const p = $(".replay db-recordings");
+    const hls = p.shadowRoot.querySelector("ha-hls-player");
+    return [hls?.url, getComputedStyle(p.shadowRoot.querySelector('[data-act="next"]')).display];
+  });
+  assert.deepEqual(ring, ["/api/reolink/hls/E/t/master.m3u8", "none"]);
+  assert.deepEqual(page.errors, []);
+  await page.close();
+});
+
 test("recordings: none, for the administrators only, or off: no section and nothing asked", { skip }, async () => {
   for (const config of [{}, { recordings: false }, { recordings: "/media/door", recordings_admin_only: true }]) {
     const page = await open(config);
