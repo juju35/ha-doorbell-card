@@ -85,6 +85,7 @@ export const load = ({ now } = {}) => {
       return id;
     },
     clearTimeout,
+    fetch: (...args) => globalThis.fetch(...args),
     setInterval: () => 0,
     clearInterval() {},
     addEventListener() {},
@@ -94,7 +95,7 @@ export const load = ({ now } = {}) => {
   vm.createContext(sandbox);
   return vm.runInContext(
     `${source}
-    ({ cameraStreams, dbOtherLens, dbRingClip, dbRingPlaces, BASE_STYLE, DIALOG_STYLE, FULL_STYLE, MINI_STYLE, BANNER_STYLE, STRINGS, LANGUAGES, defaultTtsEngine, resolve, findDevice, listDevices, ringsFromHistory, lang, intlLocale, ago, dayLabel, pictureUri, doorbellSvg, esc, freshUrl, isNight,
+    ({ cameraStreams, dbOtherLens, dbRecLive, dbRecReach, dbRecNative, dbRecLiveId, dbRingClip, dbRingPlaces, BASE_STYLE, DIALOG_STYLE, FULL_STYLE, MINI_STYLE, BANNER_STYLE, STRINGS, LANGUAGES, defaultTtsEngine, resolve, findDevice, listDevices, ringsFromHistory, lang, intlLocale, ago, dayLabel, pictureUri, doorbellSvg, esc, freshUrl, isNight,
        DoorbellCard: customElements.get("doorbell-card"), DoorbellMiniCard: customElements.get("doorbell-mini-card"),
        DoorbellCardEditor: customElements.get("doorbell-card-editor"), DoorbellMiniCardEditor: customElements.get("doorbell-mini-card-editor"), window })`,
     sandbox,

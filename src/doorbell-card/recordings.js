@@ -5,7 +5,7 @@
 // before it is chosen. The favourites are kept with the Home Assistant user: the same on every device.
 import { dbGoFull } from "./video-zoom.js";
 import { esc } from "./helpers.js";
-import { DB_REC_TRIGGER_ICONS, dbRecAltQuality, dbRecAt, dbRecClips, dbRecCopied, dbRecDays, dbRecIsHls, dbRecPlayer, dbRecReady, dbRecSigned } from "./recordings-source.js";
+import { DB_REC_TRIGGER_ICONS, dbRecAltQuality, dbRecAt, dbRecClips, dbRecCopied, dbRecDays, dbRecIsHls, dbRecKeepRate, dbRecLive, dbRecLiveId, dbRecNative, dbRecPlayer, dbRecRate, dbRecReady, dbRecSigned } from "./recordings-source.js";
 
 export const DB_REC_SPEEDS = [0.5, 1, 1.5, 2, 4];
 export const DB_REC_ZOOMS = [1, 1.5, 2, 3, 4];
@@ -87,6 +87,9 @@ const dbRecToday = (offset = 0) => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
+// From one player to the other (one camera, all of them): the place the first one took, kept until the second is drawn
+let dbRecPlace = 0;
+
 /** What the two players share: the addresses of the media, the hours, the days, and the parts drawn only on a change. */
 class DbRecordingsBase extends HTMLElement {
   constructor() {
@@ -128,6 +131,32 @@ class DbRecordingsBase extends HTMLElement {
     return { url: full, hls };
   }
 
+  // The address of a recording once it can be played from `offset`: a copy from the camera (Tapo Cameras) while it goes on
+  // (`live`), or once it is whole when that fails or with `whole`.
+  async _playable(id, offset, signal, whole) {
+    if (!dbRecCopied(id)) return this._resolve(id);
+    if (!whole && !(this._urls.get(id)?.until > Date.now())) {
+      try {
+        const media = await this._resolve(dbRecLiveId(id));
+        if (!media.hls) return media;
+        if (!signal.aborted) await dbRecLive(media.url, offset, signal);
+        return { ...media, live: true };
+      } catch (err) {
+        // An older ha-tapo, or a copy that started without it
+        if (signal.aborted) throw err;
+      }
+    }
+    const media = await this._resolve(id);
+    if (!signal.aborted) await dbRecReady(media.url, signal);
+    return media;
+  }
+
+  // An address that does not play: a new one is asked for with the next try
+  _forget(id) {
+    this._urls.delete(id);
+    this._urls.delete(dbRecLiveId(id));
+  }
+
   async _url(id) {
     return (await this._resolve(id)).url;
   }
@@ -147,18 +176,23 @@ class DbRecordingsBase extends HTMLElement {
     return !!customElements.get('ha-hls-player');
   }
 
-  async _mountHls(video, url, { fit = 'contain', muted = false, autoPlay = true, onFatal } = {}) {
+  async _mountHls(video, url, { fit = 'contain', muted = false, autoPlay = true, live = false, onFatal } = {}) {
     await this._ensureHls();
     const el = Object.assign(document.createElement('ha-hls-player'), { fitMode: fit, playsInline: true, muted, autoPlay, controls: false, url });
     if (onFatal) {
-      el.addEventListener('streams', (ev) => {
-        if (ev.detail?.hasVideo === false && ev.detail?.hasAudio === false && el.shadowRoot?.querySelector('ha-alert.fatal')) onFatal(el);
+      // Its message is drawn after the event. A copy that stops (`live`) is not tried again: its file is asked for
+      el.addEventListener('streams', async (ev) => {
+        if (ev.detail?.hasVideo !== false || ev.detail?.hasAudio !== false) return;
+        await el.updateComplete;
+        if (el.shadowRoot?.querySelector(live ? 'ha-alert' : 'ha-alert.fatal')) onFatal(el);
       });
     }
     video.hidden = true;
     video.after(el);
     await el.updateComplete;
-    return { el, video: el.videoElement || el.shadowRoot?.querySelector('video') || null };
+    const played = el.videoElement || el.shadowRoot?.querySelector('video') || null;
+    if (played && live) dbRecKeepRate(played);
+    return { el, video: played };
   }
 
   // ── Drawing ──
@@ -172,6 +206,26 @@ class DbRecordingsBase extends HTMLElement {
     this._drawn[sel] = html;
     this._q(sel).innerHTML = html;
     return true;
+  }
+
+  // An attribute or a property written only when it changes: this is drawn several times a second
+  _write(el, key, value) {
+    if (el[key] !== value) el[key] = value;
+  }
+
+  // The place taken stays while another day or camera is read: shorter for a moment, the page would go up
+  _hold(height = this.offsetHeight) {
+    if (height) this.style.minHeight = `${height}px`;
+  }
+  _handOver() {
+    dbRecPlace = this.offsetHeight;
+  }
+  _takeOver() {
+    this._hold(dbRecPlace);
+    dbRecPlace = 0;
+  }
+  _release() {
+    if (this.style.minHeight) this.style.minHeight = '';
   }
 
   // An hour, as the user's profile writes them (12 or 24 hours), else as the language does
@@ -295,6 +349,7 @@ export class DbRecordings extends DbRecordingsBase {
   }
 
   _pick(key) {
+    if (this._frame) this._hold();
     this._key = key;
     this._trig = '';
     this._stop();
@@ -358,11 +413,12 @@ export class DbRecordings extends DbRecordingsBase {
     if (this._off || this._solo || this._asking || document.visibilityState === 'hidden' || !this._days || this._favsOn) return;
     if (this._day && this._day !== dbRecToday()) return;
     const box = this.getBoundingClientRect?.();
-    if (box && (box.bottom < 0 || box.top > window.innerHeight)) return;
+    if (box && (!box.width || box.bottom < 0 || box.top > window.innerHeight)) return;
     this._loadDays(true);
   }
 
   async _goDay(day) {
+    this._hold();
     this._day = day;
     this._trig = '';
     this._clips = null;
@@ -418,13 +474,34 @@ export class DbRecordings extends DbRecordingsBase {
       this._setZoom(1);
       this._poster(clip);
     }
+    // Not copied that far yet, or another moment than the one waited for: asked for again from there
+    const waiting = !!this._wait;
+    if (this._beyond(offset) || (waiting && offset !== this._from && dbRecCopied(clip.id))) this._stop();
+    this._ahead = null;
     this._from = offset;
     this._failed = false;
     if (this._loaded()) {
       this._media().currentTime = offset;
       if (play) this._play();
-    } else if (play) this._load();
+    } else if (play || waiting) this._load();
     this._draw();
+  }
+
+  // A moment the copy being played has not reached
+  _beyond(offset) {
+    const ranges = this._live && this._loaded() && this._media().seekable;
+    return !!ranges?.length && offset > ranges.end(ranges.length - 1) + 1;
+  }
+
+  // The recording being copied can't be played on the way: from the same moment, once it is whole
+  _loadWhole() {
+    if (!this._live) return false;
+    const at = this._media()?.currentTime || this._from || 0;
+    this._stop();
+    this._whole = this._clip.id;
+    this._from = at;
+    this._load();
+    return true;
   }
 
   // The picture saved with it, until the video plays
@@ -456,16 +533,15 @@ export class DbRecordings extends DbRecordingsBase {
     }, 1500);
     this._drawPlayer();
     try {
-      const { url, hls } = await this._resolve(mediaId);
-      if (copied && !wait.signal.aborted) await dbRecReady(url, wait.signal);
+      const { url, hls, live } = await this._playable(mediaId, this._from || 0, wait.signal, this._whole === clip.id);
       if (wait.signal.aborted) return;
       this._hls = hls;
-      const nativeHls = !hls || !!this._video.canPlayType?.('application/vnd.apple.mpegurl');
-      if (nativeHls) {
+      this._live = !!live;
+      if (dbRecNative(this._video, hls, live)) {
         this._wait = null;
         this._copying = false;
         this._video.src = url;
-        this._video.playbackRate = this._speed;
+        dbRecRate(this._video, this._speed);
         const a = this._q('.dl');
         if (!hls) {
           a.href = url;
@@ -477,8 +553,9 @@ export class DbRecordings extends DbRecordingsBase {
           fit: 'contain',
           muted: this._video.muted,
           autoPlay: true,
+          live,
           onFatal: (el) => {
-            if (this._hlsEl !== el) return;
+            if (this._hlsEl !== el || this._loadWhole()) return;
             this._stop();
             this._failed = true;
             this._drawPlayer();
@@ -495,13 +572,14 @@ export class DbRecordings extends DbRecordingsBase {
         this._hlsVideo = mounted.video;
         if (mounted.video) {
           this._bindVideo(mounted.video);
-          mounted.video.playbackRate = this._speed;
+          dbRecRate(mounted.video, this._speed);
           mounted.video.muted = this._video.muted;
-        }
+          if (live) this._play();
+        } else if (this._loadWhole()) return; // no player for it here
       }
     } catch (_e) {
       if (wait.signal.aborted) return;
-      this._urls.delete(mediaId);
+      this._forget(mediaId);
       this._stop();
       this._failed = true;
     } finally {
@@ -540,6 +618,8 @@ export class DbRecordings extends DbRecordingsBase {
     this._busy = false;
     this._failed = false;
     this._hls = false;
+    this._live = false;
+    this._pos = 0;
     if (this._hlsEl) {
       this._hlsEl.remove();
       this._hlsEl = null;
@@ -558,6 +638,8 @@ export class DbRecordings extends DbRecordingsBase {
 
   // The length of the recording: the video's own once known, else what its name says
   _length() {
+    // Being copied: the video only knows what is there
+    if (this._live && this._clip?.end) return this._clip.end - this._clip.start;
     const d = this._media()?.duration;
     return Number.isFinite(d) && d > 0 ? d : this._clip?.end ? this._clip.end - this._clip.start : 0;
   }
@@ -601,11 +683,27 @@ export class DbRecordings extends DbRecordingsBase {
     v.onloadedmetadata = () => {
       if (this._from) v.currentTime = this._from;
       this._from = 0;
+      if (this._back === false) v.pause();
+      this._back = undefined;
       this._drawPlayer();
+    };
+    // Home Assistant's player lets its video go while the page is hidden, and starts again after: where it was, paused if it was
+    v.onemptied = () => {
+      if (v !== this._hlsVideo || !this._pos) return;
+      this._from = this._pos;
+      this._back = this._on;
     };
     v.onwaiting = v.onloadstart = () => this._setBusy(true);
     v.onplaying = v.oncanplay = () => this._setBusy(false);
-    v.onplay = v.onpause = v.onvolumechange = v.ontimeupdate = () => this._drawPlayer();
+    v.onplay = v.onpause = (ev) => {
+      this._on = ev.type === 'play';
+      this._drawPlayer();
+    };
+    v.onvolumechange = () => this._drawPlayer();
+    v.ontimeupdate = () => {
+      if (v.readyState) this._pos = v.currentTime;
+      this._drawPlayer();
+    };
     v.onended = () => {
       this._drawPlayer();
       if (!this._clip || this._favsOn) return;
@@ -616,9 +714,9 @@ export class DbRecordings extends DbRecordingsBase {
       if (next && end !== null && next.start - end <= 5 && next.day === this._clip.day) this._show(next, 0, true);
     };
     v.onerror = () => {
-      if (!this._loaded()) return;
-      // Its address may have run out: a new one is asked for with the next try
-      this._urls.delete(this._clipId(this._clip));
+      if (!this._loaded() || this._loadWhole()) return;
+      // Its address may have run out
+      this._forget(this._clipId(this._clip));
       this._stop();
       this._failed = true;
       this._drawPlayer();
@@ -627,6 +725,7 @@ export class DbRecordings extends DbRecordingsBase {
 
   _build() {
     this._frame = true;
+    this._takeOver();
     const t = (k) => esc(this._t(k));
     const btn = (act, icon, key, extra = '') => `<button data-act="${act}" title="${t(key)}" aria-label="${t(key)}"${extra}><ha-icon icon="${icon}"></ha-icon></button>`;
     this.shadowRoot.innerHTML = `<style>${DB_REC_STYLE}</style><div class="bar"></div>
@@ -637,12 +736,24 @@ export class DbRecordings extends DbRecordingsBase {
       <div class="day" role="presentation"></div><div class="hours"></div><div class="strip"></div>`;
     this._video = this._q('video');
     this._drawn = {};
+    this._io?.disconnect();
+    this._io = undefined;
+    this._seen = null;
     this._q('.bar').onchange = (ev) => ev.target.localName === 'select' && this._goDay(ev.target.value);
     this._bindVideo(this._video);
     const seek = this._q('.seek input');
     seek.oninput = () => {
-      if (this._loaded()) this._media().currentTime = Number(seek.value);
-      else this._show(this._clip, Number(seek.value));
+      const at = Number(seek.value);
+      this._ahead = this._beyond(at) ? at : null;
+      if (this._ahead !== null) return;
+      if (this._loaded()) this._media().currentTime = at;
+      else this._show(this._clip, at);
+    };
+    // Let go past what is copied: played from there once it is
+    seek.onchange = () => {
+      const at = this._ahead;
+      this._ahead = null;
+      if (at !== null && at !== undefined) this._show(this._clip, at, true);
     };
     this._bindPan(this._q('.screen'));
     this._bindScrub(this._q('.day'));
@@ -708,30 +819,68 @@ export class DbRecordings extends DbRecordingsBase {
     this._drawStorage();
     const list = this._list();
     const none = !this._clip && !list.length;
-    this._q('.stage').hidden = none;
+    this._write(this._q('.stage'), 'hidden', none);
     const ribbon = !this._favsOn && list.length > 0;
-    this._q('.day').hidden = !ribbon;
-    this._q('.hours').hidden = !ribbon;
+    this._write(this._q('.day'), 'hidden', !ribbon);
+    this._write(this._q('.hours'), 'hidden', !ribbon);
     if (ribbon) {
       const pct = (s) => ((s / DB_REC_DAY) * 100).toFixed(3);
-      this._set('.day', `${list.map((c) => `<i class="${[c.id === this._clip?.id ? 'sel' : '', c.triggers?.length ? 'ai' : ''].filter(Boolean).join(' ')}" style="left:${pct(c.start)}%;width:${pct(Math.min(DB_REC_DAY, c.end ?? c.start) - c.start)}%"></i>`).join('')}<b hidden></b><span class="scrub" hidden></span>`);
+      this._set('.day', `${list.map((c) => `<i class="${c.triggers?.length ? 'ai' : ''}" style="left:${pct(c.start)}%;width:${pct(Math.min(DB_REC_DAY, c.end ?? c.start) - c.start)}%"></i>`).join('')}<b hidden></b><span class="scrub" hidden></span>`);
       this._set('.hours', this._hours());
+      this._q('.day')
+        .querySelectorAll('i')
+        .forEach((n, i) => {
+          this._mark(n, list[i]?.id === this._clip?.id);
+        });
     }
-    const strip = none
-      ? `<div class="none">${this._error ? t('rec_error', { e: this._error }) : this._asking || (this._day && !this._clips) ? t('rec_loading') : this._favsOn ? t('rec_no_favs') : t(days.length ? 'rec_none' : 'rec_no_days')}</div>`
-      : list
-          .map((c) => {
+    const cells = none
+      ? [{ html: `<div class="none">${this._error ? t('rec_error', { e: this._error }) : this._asking || (this._day && !this._clips) ? t('rec_loading') : this._favsOn ? t('rec_no_favs') : t(days.length ? 'rec_none' : 'rec_no_days')}</div>` }]
+      : list.map((c) => {
             const when = this._favsOn ? new Date(`${c.day}T12:00:00`).toLocaleDateString(this._lang, { day: 'numeric', month: 'short' }) : c.end ? dbRecLength(c.end - c.start) : '';
             const tr = c.triggers?.length && DB_REC_TRIGGER_ICONS[c.triggers[0]] ? `<ha-icon class="tr" icon="${DB_REC_TRIGGER_ICONS[c.triggers[0]]}"></ha-icon>` : '';
-            return `<button class="clip${c.id === this._clip?.id ? ' sel' : ''}" data-act="clip" data-id="${esc(c.id)}" title="${esc([c.title, this._clock(c.start, true)].filter(Boolean).join(' · '))}"><div class="th"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${tr}${this._isFav(c) ? '<ha-icon class="fv" icon="mdi:star"></ha-icon>' : ''}</div><div class="tx"><b>${esc(this._clock(c.start))}</b><span>${esc(when)}</span></div></button>`;
-          })
-          .join('');
-    if (this._set('.strip', strip)) {
-      this._thumbs(list);
-      const [el, host] = [this._q('.clip.sel'), this._q('.strip')];
-      if (el && host.clientWidth) host.scrollLeft = el.offsetLeft - host.offsetLeft - (host.clientWidth - el.offsetWidth) / 2;
-    }
+            return { clip: c, html: `<button class="clip" data-act="clip" data-id="${esc(c.id)}" title="${esc([c.title, this._clock(c.start, true)].filter(Boolean).join(' · '))}"><div class="th"><ha-icon icon="mdi:play-circle-outline"></ha-icon>${tr}${this._isFav(c) ? '<ha-icon class="fv" icon="mdi:star"></ha-icon>' : ''}</div><div class="tx"><b>${esc(this._clock(c.start))}</b><span>${esc(when)}</span></div></button>` };
+          });
+    this._drawStrip(cells);
     this._drawPlayer();
+    if (!this._asking && (this._clips || !this._day)) this._release();
+  }
+
+  _mark(el, on) {
+    if (el.classList.contains('sel') !== on) el.classList.toggle('sel', on);
+  }
+
+  // Only what changes is drawn again: a recording that comes leaves the others, their pictures, the focus and the scroll
+  _drawStrip(cells) {
+    const host = this._q('.strip');
+    const old = new Map([...host.children].map((n) => [n._html, n]));
+    const nodes = cells.map(({ html, clip }) => {
+      const kept = old.get(html);
+      old.delete(html);
+      if (kept) return kept;
+      const tpl = document.createElement('template');
+      tpl.innerHTML = html;
+      const el = Object.assign(tpl.content.firstElementChild, { _html: html, _clip: clip });
+      this._watchThumb(el);
+      return el;
+    });
+    for (const n of old.values()) {
+      this._io?.unobserve(n);
+      n.remove();
+    }
+    let at = host.firstElementChild;
+    for (const n of nodes) {
+      if (n === at) at = at.nextElementSibling;
+      else host.insertBefore(n, at);
+      if (n._clip) this._mark(n, n._clip.id === this._clip?.id);
+    }
+    // Another one chosen: into view, moved no more than that takes
+    const el = this._q('.clip.sel');
+    if (!el || this._seen === this._clip.id || !host.clientWidth) return;
+    this._seen = this._clip.id;
+    const left = el.offsetLeft - host.offsetLeft;
+    const right = left + el.offsetWidth - host.clientWidth;
+    if (left < host.scrollLeft) host.scrollLeft = left;
+    else if (right > host.scrollLeft) host.scrollLeft = right;
   }
 
   _list() {
@@ -740,22 +889,20 @@ export class DbRecordings extends DbRecordingsBase {
     return this._trig ? clips.filter((c) => c.triggers?.includes(this._trig)) : clips;
   }
 
-  // The pictures saved with the recordings, only for those on screen; the first frame of each with `thumbnails: true`
-  _thumbs(list) {
-    this._io?.disconnect();
-    if (typeof IntersectionObserver !== 'function') return;
-    this._io = new IntersectionObserver((seen) => {
+  // The pictures saved with the recordings, only for those on screen; the first frame of each with `thumbnails: true`, but
+  // for those copied from the camera: a frame would take the whole copy, one at a time
+  _watchThumb(el) {
+    const clip = el._clip;
+    if (typeof IntersectionObserver !== 'function' || !clip) return;
+    if (!clip.image && !clip.thumbnail && (!this._options.thumbnails || dbRecCopied(clip.id))) return;
+    this._io ??= new IntersectionObserver((seen) => {
       for (const s of seen) {
         if (!s.isIntersecting) continue;
         this._io.unobserve(s.target);
-        const clip = list.find((c) => c.id === s.target.dataset.id);
-        if (clip) this._thumb(s.target.querySelector('.th'), clip);
+        this._thumb(s.target.querySelector('.th'), s.target._clip);
       }
     });
-    for (const el of this.shadowRoot.querySelectorAll('.clip')) {
-      const clip = list.find((c) => c.id === el.dataset.id);
-      if (clip?.image || clip?.thumbnail || this._options.thumbnails) this._io.observe(el);
-    }
+    this._io.observe(el);
   }
   async _thumb(el, clip) {
     try {
@@ -777,10 +924,11 @@ export class DbRecordings extends DbRecordingsBase {
     const el = this._q('.stor');
     const id = this._source()?.storage;
     const st = id ? this._hass?.states?.[id] : null;
-    if (!el || (st === this._stored && el.textContent)) return;
+    if (!el || (st === this._stored && el === this._storedEl)) return;
     this._stored = st;
+    this._storedEl = el;
     const value = Number.parseFloat(st?.state);
-    el.hidden = !Number.isFinite(value);
+    this._write(el, 'hidden', !Number.isFinite(value));
     if (el.hidden) return;
     const text = `${Math.round(value)}${st.attributes?.unit_of_measurement || '%'}`;
     if (el.textContent === text) return;
@@ -806,9 +954,10 @@ export class DbRecordings extends DbRecordingsBase {
     text('.len', len ? dbRecLength(len) : '');
     const seek = this._q('.seek input');
     if (seek.max !== String(len || 1)) seek.max = String(len || 1);
-    seek.value = String(pos);
+    // Not taken back under the finger that drags it past what is copied
+    if (this._ahead === null || this._ahead === undefined) seek.value = String(pos);
     this._set('.hint', this._failed ? `<ha-icon icon="mdi:video-off-outline"></ha-icon>${esc(this._t('rec_failed'))}` : this._busy ? `<span class="spin"></span>${esc(this._t(this._copying ? 'rec_copying' : 'rec_loading'))}` : '');
-    this._q('.big').hidden = playing || !!this._busy || !!this._failed;
+    this._write(this._q('.big'), 'hidden', playing || !!this._busy || !!this._failed);
     const icon = (act, name, key, on) => {
       const b = this._q(`.ctl [data-act="${act}"]`);
       const i = b.querySelector('ha-icon');
@@ -832,7 +981,7 @@ export class DbRecordings extends DbRecordingsBase {
       zoom.innerHTML = `<ha-icon icon="mdi:magnify-plus-outline"></ha-icon>${this._zoom.k > 1 ? `${num(this._zoom.k)}×` : ''}`;
       zoom.classList.toggle('on', this._zoom.k > 1);
     }
-    this._q('.ctl [data-act="shot"]').disabled = !v.videoWidth;
+    this._write(this._q('.ctl [data-act="shot"]'), 'disabled', !v.videoWidth);
     const qBtn = this._q('.ctl [data-act="recq"]');
     const hasAlt = !!dbRecAltQuality(c.id);
     if (qBtn.hidden !== !hasAlt) qBtn.hidden = !hasAlt;
@@ -841,17 +990,17 @@ export class DbRecordings extends DbRecordingsBase {
       const qLabel = this._t(isHd ? 'hd' : 'sd');
       if (qBtn.textContent !== qLabel) qBtn.textContent = qLabel;
       qBtn.classList.toggle('on', isHd);
-      qBtn.title = qLabel;
+      this._write(qBtn, 'title', qLabel);
     }
-    this._q('.dl').hidden = !loaded || !!this._hls;
+    this._write(this._q('.dl'), 'hidden', !loaded || !!this._hls);
     const list = this._list();
     const idx = list.findIndex((x) => x.id === c.id);
-    this._q('.ctl [data-act="prev"]').disabled = idx <= 0;
-    this._q('.ctl [data-act="next"]').disabled = idx < 0 || idx >= list.length - 1;
+    this._write(this._q('.ctl [data-act="prev"]'), 'disabled', idx <= 0);
+    this._write(this._q('.ctl [data-act="next"]'), 'disabled', idx < 0 || idx >= list.length - 1);
     const cursor = this._q('.day b');
     if (cursor) {
-      cursor.hidden = c.day !== this._day;
-      cursor.style.left = `${(((c.start + pos) / DB_REC_DAY) * 100).toFixed(3)}%`;
+      this._write(cursor, 'hidden', c.day !== this._day);
+      this._write(cursor.style, 'left', `${Number((((c.start + pos) / DB_REC_DAY) * 100).toFixed(3))}%`);
     }
   }
 
@@ -877,6 +1026,7 @@ export class DbRecordings extends DbRecordingsBase {
         else this._draw();
         break;
       case 'favs':
+        this._handOver();
         this._favsOn = !this._favsOn;
         // Back to the day: one of its recordings, not a favourite of another one
         if (!this._favsOn && this._clip?.day !== this._day) {
@@ -935,7 +1085,7 @@ export class DbRecordings extends DbRecordingsBase {
       }
       case 'speed':
         this._speed = next(DB_REC_SPEEDS, this._speed);
-        this._media().playbackRate = this._speed;
+        dbRecRate(this._media(), this._speed);
         this._drawPlayer();
         break;
       case 'zoom':
@@ -972,8 +1122,8 @@ export class DbRecordings extends DbRecordingsBase {
       const delta = ev.key === 'ArrowLeft' ? -10 : 10;
       const cur = loaded ? v.currentTime || 0 : this._from || 0;
       const next = Math.max(0, Math.min(this._length() || Infinity, cur + delta));
-      if (loaded) v.currentTime = next;
-      else this._show(this._clip, next);
+      if (loaded && !this._beyond(next)) v.currentTime = next;
+      else this._show(this._clip, next, loaded || undefined);
     } else if (ev.key === 'm' || ev.key === 'M') this._click({ composedPath: () => [{ dataset: { act: 'sound' } }] });
     else if (ev.key === 'f' || ev.key === 'F') this._full();
     else return;

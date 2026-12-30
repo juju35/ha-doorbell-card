@@ -196,6 +196,44 @@ export async function dbRecReady(url, signal) {
   }
 }
 
+// The same recording as a playlist that grows while it is copied (ha-tapo 1.8.0), to be played without waiting for the
+// whole; its file when it was copied already.
+export const dbRecLiveId = (id) => `${id}.m3u8`;
+const DB_REC_AHEAD = 4; // seconds of it past the moment to play
+const DB_REC_STUCK_MS = 60000; // without anything more from the camera
+
+// Seconds of the recording a playlist has; Infinity once it is whole.
+export function dbRecReach(playlist) {
+  if (playlist.includes('#EXT-X-ENDLIST')) return Infinity;
+  return [...playlist.matchAll(/#EXTINF:([\d.]+)/g)].reduce((sum, m) => sum + Number(m[1]), 0);
+}
+
+// Whether the browser plays that address by itself, else Home Assistant's player does. A playlist that grows (`live`) is
+// left to Safari alone: Chrome plays one too, but can't seek in it and ends it too early.
+export const dbRecNative = (video, hls, live) => !hls || (!!video.canPlayType?.('application/vnd.apple.mpegurl') && (!live || typeof video.webkitSetPresentationMode === 'function'));
+
+// The speed is the one chosen: hls.js plays faster to catch up with a playlist that grows, which `dbRecKeepRate` prevents.
+const dbRecRateOf = () => Object.getOwnPropertyDescriptor(HTMLMediaElement.prototype, 'playbackRate');
+export const dbRecRate = (video, speed) => dbRecRateOf().set.call(video, speed);
+export const dbRecKeepRate = (video) => Object.defineProperty(video, 'playbackRate', { ...dbRecRateOf(), set() {} });
+
+// Waits until that playlist has the moment `offset`; fails when it can't be played that way.
+export async function dbRecLive(url, offset, signal) {
+  let reach = 0;
+  for (let since = Date.now(); Date.now() - since < DB_REC_STUCK_MS; ) {
+    const res = await fetch(url, { signal, cache: 'no-store' });
+    if (res.ok) {
+      const now = dbRecReach(await res.text());
+      if (now >= offset + DB_REC_AHEAD) return;
+      if (now > reach) since = Date.now();
+      reach = now;
+    } else if (res.status !== 504) throw new Error(`HTTP ${res.status}`);
+    await new Promise((done) => setTimeout(done, 700));
+    signal?.throwIfAborted();
+  }
+  throw new Error('no answer');
+}
+
 // The cameras Tapo Cameras lists (those with an SD card), asked once per page, and again after a while without any (a
 // version that has no recordings, Home Assistant still starting). The cameras themselves are not asked anything.
 let dbRecTapoList = null;
