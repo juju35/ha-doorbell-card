@@ -216,7 +216,7 @@ lock: switch.gate_relay
 | `hide_overlay` | both | — | YAML only: what to leave out of the live view, an entry or a list — `live`, `quality` (HD \| SD in fullscreen), `sound`, `pip`, `details`, `full`, `talk`, `open` |
 | `frigate` | both | — | [Frigate](#frigate) cameras: `player`, `sd_stream`, `instance` (YAML only) |
 | `controls_from` | both | Found by itself | The doorbell's own camera behind a [Frigate](#frigate) one; `false` (YAML) for none |
-| `recordings` | both | Found with Tapo Cameras | Where the camera's [recordings](#recordings) are: a folder of Home Assistant's media (`/media/door`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
+| `recordings` | both | Found with Tapo Cameras and Reolink | Where the camera's [recordings](#recordings) are: a folder of Home Assistant's media (`/media/door`), or (YAML only) `{ path, day_format, file_format, autoplay, thumbnails }`; `false` for none |
 | `recordings_admin_only` | both | `false` | The recordings for the administrators only. It hides them from the card, it is not an access right: Home Assistant's media browser still lists them for every user |
 | `refresh_interval` | both | `10` | Seconds between two snapshots of the preview (`0`: only when Home Assistant gives a new picture). A slow camera is asked for one at a time. Nothing is loaded while the card is hidden, and the live stream stops (3 seconds after the card left the screen) |
 | `ring_duration` | both | `30` | Seconds a ring is shown as **Ringing** after a doorbell `event`, or after a doorbell `binary_sensor` turned on (and while it stays on); also used for motion and person events |
@@ -266,9 +266,13 @@ The **doorbell's own camera** completes it: the camera of the device shown, else
 
 ### Recordings
 
-With the camera's recordings in Home Assistant's media, a **Recordings** section, folded at the foot of the card, shows them on a timeline: the day, its 24 hours with a block per recording, and the recordings side by side; position, speed, zoom, sound, a picture of the moment, download, fullscreen, and favourites kept with your Home Assistant user. Next to each ring of the history, **Watch** plays its recording in the camera's place, from 5 seconds before the ring; *Not filmed* says there is none.
+With the camera's recordings in Home Assistant's media, a **Recordings** section, folded at the foot of the card, shows them on a timeline: the day, its 24 hours with a block per recording, and the recordings side by side; position, speed, zoom, sound, a picture of the moment, download, fullscreen, and favourites kept with your Home Assistant user. Next to each ring of the history, **Watch** plays its recording in the camera's place, from 5 seconds before the ring; *Not filmed* says there is none. The buttons beside play go to the previous and the next recording, and one that follows within 5 seconds plays by itself; keys: Space to play, ← and → for 10 seconds, M for the sound, F for fullscreen.
 
-With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), 1.6.0 or newer) and an SD card in the camera, they are found by themselves. Otherwise, give the folder where your recordings are written, a folder per day in it:
+With **Tapo Cameras** ([ha-tapo](https://github.com/juju35/ha-tapo), 1.6.0 or newer) and an SD card in the camera, they are found by themselves.
+
+With **Reolink**, there is nothing to set either: the recordings of its SD card, Home Hub or NVR play as a stream, in SD until you ask for HD, with a filter by what was detected (person, vehicle, animal, package, alert) and how full the storage is; they have no download.
+
+Otherwise, give the folder where your recordings are written, a folder per day in it:
 
 ```yaml
 recordings:
