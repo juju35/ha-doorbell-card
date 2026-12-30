@@ -293,8 +293,9 @@ export const CameraView = (Base) =>
       const badge = this._camEl?.querySelector(".unzoom");
       const k = this._zoomIn?.k ?? 1;
       if (!badge) return;
-      badge.hidden = k === 1;
-      badge.textContent = `${k.toLocaleString(this._locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`;
+      if (badge.hidden !== (k === 1)) badge.hidden = k === 1;
+      const text = `${k.toLocaleString(this._locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })}×`;
+      if (badge.textContent !== text) badge.textContent = text;
     }
 
     // A tap on the live picture: fullscreen and back; a double tap zooms in on that point, and back. A tap waits a
