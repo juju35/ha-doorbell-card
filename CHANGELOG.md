@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.8.0 - 2026-12-30
+
+### Features
+- **Tapo recordings start sooner** (as on ha-camera): with [ha-tapo](https://github.com/juju35/ha-tapo) 1.8.0 or newer, a recording plays while it is copied from the camera, on the timeline and with **Watch**, next to a ring. A moment not copied yet plays as soon as the copy reaches it. Where that is not possible, it plays once it is whole, as before.
+
+### Fixes
+- **Reolink recordings**: one that Home Assistant's player can't play now says so, instead of loading for ever.
+
 ## 1.7.0 - 2026-12-30
 
 ### Features
