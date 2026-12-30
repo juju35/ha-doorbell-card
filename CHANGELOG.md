@@ -6,6 +6,7 @@
 - **Reolink recordings**, found by themselves (SD card, Home Hub, NVR): a filter by what was detected, a mark on each recording, an SD / HD switch and how full the storage is.
 - **Watch**, next to a ring, plays Reolink's recordings too.
 - **Recordings**: previous and next buttons, a recording that follows within 5 seconds plays by itself, the hour under the pointer on the 24 hours, and the keyboard (Space, arrows, M, F).
+- Contributed by @damien51 (juju35/ha-camera#181, juju35/ha-camera#183): thank you!
 
 ## 1.6.1 - 2026-12-29
 
