@@ -32,7 +32,7 @@ export const defaultTtsEngine = (hass) => {
     .sort();
   return ids.find((id) => id === "tts.home_assistant_cloud") || ids[0];
 };
-export const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path fill-rule="${path === ICONS.doorbell ? "evenodd" : "nonzero"}" d="${path}"/></svg>`;
+export const svgIcon = (path, cls = "") => `<svg class="icon ${cls}" viewBox="0 0 24 24" aria-hidden="true"><path d="${path}"/></svg>`;
 export const sameDeps = (a, b) => !!a && a.length === b.length && a.every((d, i) => d === b[i]);
 export const clampInt = (v, def, min, max) => {
   const n = Math.round(Number(v));
