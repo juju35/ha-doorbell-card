@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Historique des sonneries",
   opt_confirm_open: "Confirmer avant d'ouvrir",
   opt_zoom: "Bouton détail",
+  opt_animations: "Animations",
   opt_illustration: "En-tête illustré",
   opt_illustration_theme: "Thème de l'illustration",
   theme_auto: "Automatique (suit le thème)",

@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Ringhistorik",
   opt_confirm_open: "Fråga innan öppning",
   opt_zoom: "Detaljknapp",
+  opt_animations: "Animationer",
   opt_illustration: "Illustrerad rubrik",
   opt_illustration_theme: "Illustrationens tema",
   theme_auto: "Automatiskt (följer temat)",

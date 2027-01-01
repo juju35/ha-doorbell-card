@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Klingelverlauf",
   opt_confirm_open: "Vor dem Öffnen nachfragen",
   opt_zoom: "Detail-Schaltfläche",
+  opt_animations: "Animationen",
   opt_illustration: "Illustrierte Kopfzeile",
   opt_illustration_theme: "Thema der Illustration",
   theme_auto: "Automatisch (folgt dem Thema)",

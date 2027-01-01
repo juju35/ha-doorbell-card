@@ -74,7 +74,11 @@ export const doorbellSvg = (finish, cls, anim) => {
   <g class="${anim === "ringing" ? "vib" : ""}">${body}</g>${anim === "person" ? frame : ""}</svg>`;
 };
 
-export const pictureUri = (finish, cls, anim) => `data:image/svg+xml,${encodeURIComponent(doorbellSvg(finish, cls, anim))}`;
+// `still`: without the animations (`animations: false`), which a card's styles cannot stop inside an image.
+export const pictureUri = (finish, cls, anim, still) => {
+  const svg = doorbellSvg(finish, cls, anim);
+  return `data:image/svg+xml,${encodeURIComponent(still ? svg.replace(/<\/svg>\s*$/, "<style>* { animation: none !important; }</style></svg>") : svg)}`;
+};
 
 // Inlined pictures (data: URIs) are written as <img data-img="id"> and get their src once, then the same node is moved
 // into every later render: the HTML stays small and the picture is not decoded again on each update.

@@ -706,6 +706,7 @@ export const CameraView = (Base) =>
         if (!source) return;
         this[name] ??= make();
         const c = this._config.recordings;
+        this[name].toggleAttribute("still", this._config.animations === false);
         this[name].setup({ sources: [source], options: c && typeof c === "object" ? c : {}, lang: this._locale(), t: (k, vars) => this._t(k, vars) });
         if (this[name].parentNode !== slot) slot.appendChild(this[name]);
         this[name].hass = this._hass;
@@ -719,7 +720,7 @@ export const CameraView = (Base) =>
         element(() => {
           this._toggled = new Map(this._toggled).set("recordings", true);
           this._update();
-          this.shadowRoot.querySelector(".cam")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+          this.shadowRoot.querySelector(".cam")?.scrollIntoView?.({ block: "nearest", behavior: this._config.animations === false ? "auto" : "smooth" });
         }),
       );
       place("_replayer", ".replay-slot", () => {
@@ -748,7 +749,7 @@ export const CameraView = (Base) =>
       this._replayer = null;
       this._replay = { ...hit, ms };
       this._redraw();
-      this.shadowRoot.querySelector(".replay")?.scrollIntoView?.({ block: "nearest", behavior: "smooth" });
+      this.shadowRoot.querySelector(".replay")?.scrollIntoView?.({ block: "nearest", behavior: this._config.animations === false ? "auto" : "smooth" });
     }
 
     _closeReplay() {

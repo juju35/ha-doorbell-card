@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Ιστορικό κουδουνισμάτων",
   opt_confirm_open: "Ερώτηση πριν το άνοιγμα",
   opt_zoom: "Κουμπί λεπτομερειών",
+  opt_animations: "Κινούμενα σχέδια",
   opt_illustration: "Εικονογραφημένη κεφαλίδα",
   opt_illustration_theme: "Θέμα εικονογράφησης",
   theme_auto: "Αυτόματο (ακολουθεί το θέμα)",

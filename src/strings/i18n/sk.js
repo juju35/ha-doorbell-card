@@ -58,6 +58,7 @@ export default {
   opt_show_history: "História zazvonení",
   opt_confirm_open: "Pýtať sa pred otvorením",
   opt_zoom: "Tlačidlo podrobností",
+  opt_animations: "Animácie",
   opt_illustration: "Ilustrovaná hlavička",
   opt_illustration_theme: "Téma ilustrácie",
   theme_auto: "Automaticky (podľa témy)",

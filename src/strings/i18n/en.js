@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Ring history",
   opt_confirm_open: "Ask before opening",
   opt_zoom: "Detail button",
+  opt_animations: "Animations",
   opt_illustration: "Illustrated header",
   opt_illustration_theme: "Illustration theme",
   theme_auto: "Automatic (follows the theme)",

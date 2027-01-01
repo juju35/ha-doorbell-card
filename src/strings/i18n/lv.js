@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Zvanu vēsture",
   opt_confirm_open: "Jautāt pirms atvēršanas",
   opt_zoom: "Informācijas poga",
+  opt_animations: "Animācijas",
   opt_illustration: "Ilustrēta galvene",
   opt_illustration_theme: "Ilustrācijas tēma",
   theme_auto: "Automātiski (seko tēmai)",

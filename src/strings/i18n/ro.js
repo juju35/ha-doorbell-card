@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Istoricul soneriilor",
   opt_confirm_open: "Cere confirmare înainte de deschidere",
   opt_zoom: "Buton de detalii",
+  opt_animations: "Animații",
   opt_illustration: "Antet ilustrat",
   opt_illustration_theme: "Tema ilustrației",
   theme_auto: "Automat (urmează tema)",

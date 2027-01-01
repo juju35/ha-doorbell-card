@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Historial de timbrazos",
   opt_confirm_open: "Preguntar antes de abrir",
   opt_zoom: "Botón de detalle",
+  opt_animations: "Animaciones",
   opt_illustration: "Encabezado ilustrado",
   opt_illustration_theme: "Tema de la ilustración",
   theme_auto: "Automático (sigue el tema)",
