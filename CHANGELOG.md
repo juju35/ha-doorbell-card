@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 1.10.0 - 2027-01-02
 
 ### Features
 - **Live view on permission**: `live_permission` names the entity that allows the live view. While it is `on`, a tap on the snapshot starts it; off, missing, unknown or unavailable, no stream is asked. The permission lost while it plays goes back to the snapshot. On both cards, in the visual editor too (juju35/ha-camera#200).
