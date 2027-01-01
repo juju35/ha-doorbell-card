@@ -63,6 +63,7 @@ export class DoorbellEditorBase extends HTMLElement {
     if (full) {
       schema.push(
         { name: "camera_view", selector: { select: { mode: "dropdown", options: ["snapshot", "live"].map((v) => ({ value: v, label: tr(`view_${v}`) })) } } },
+        { name: "live_permission", selector: { entity: {} } },
         {
           type: "grid",
           name: "",

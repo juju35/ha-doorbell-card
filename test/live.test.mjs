@@ -168,3 +168,52 @@ test("camera_view: live loads Home Assistant's player when no other card has", {
   assert.equal(await page.evaluate(() => player()?.localName), RTC);
   await page.close();
 });
+
+test("live_permission (ha-camera#200): no stream before a tap, none without the permission, a new tap once it is back", { skip }, async () => {
+  for (const camera_view of ["live", "snapshot"]) {
+    const page = await open({ camera_view, live_permission: "binary_sensor.live" });
+    const set = async (state) => {
+      await page.evaluate((state) => push({ "binary_sensor.live": state ? st("binary_sensor.live", state) : undefined }), state);
+      await page.clock.runFor(50);
+    };
+    const tap = async () => {
+      await page.evaluate(() => $(".cam").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 })));
+      await page.clock.runFor(400);
+    };
+    const seen = () => page.evaluate(() => [!!player(), $(".cam .fdown")?.textContent ?? null, !!$(".cam .play")]);
+    const deny = [false, "Live view not allowed", false];
+    await page.evaluate(() => {
+      window.infos = 0;
+      el.addEventListener("hass-more-info", () => window.infos++);
+    });
+    for (const state of [null, "off", "unknown", "unavailable"]) {
+      await set(state);
+      await tap();
+      assert.deepEqual(await seen(), deny, `${camera_view} ${state}`);
+    }
+    assert.deepEqual(await page.evaluate(() => [sessions, infos]), [[], 0], "no session, nor Home Assistant's dialog of the camera");
+    await set("on");
+    assert.deepEqual(await seen(), [false, null, true]);
+    await tap();
+    assert.deepEqual(await seen(), [true, null, false]);
+    await set("off");
+    assert.deepEqual(await seen(), deny);
+    await set("on");
+    assert.deepEqual(await seen(), [false, null, true]);
+    assert.deepEqual(await page.evaluate(() => sessions), [RTC, `-${RTC}`]);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
+test("live_permission: taken back while Home Assistant's player loads, nothing starts", { skip }, async () => {
+  const page = await open({ live_permission: "binary_sensor.live" }, { late: true });
+  await page.evaluate(() => push({ "binary_sensor.live": st("binary_sensor.live", "on") }));
+  await page.evaluate(() => $(".cam").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 })));
+  await page.evaluate(() => push({ "binary_sensor.live": st("binary_sensor.live", "off") }));
+  await page.evaluate(() => lateStream());
+  await page.evaluate(() => push({ "binary_sensor.live": st("binary_sensor.live", "on") }));
+  await page.clock.runFor(3000);
+  assert.deepEqual(await page.evaluate(() => [sessions, !!player()]), [[], false]);
+  await page.close();
+});

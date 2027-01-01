@@ -110,7 +110,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     if (!h || !this._config) return null;
     const { dev } = findDevice(h, this._config);
     if (!dev) return null;
-    const ids = [...Object.values(dev.roles), this._config.tts_entity, ...Object.values(cameraStreams(h, dev.roles.camera) ?? {})];
+    const ids = [...Object.values(dev.roles), this._config.tts_entity, this._config.live_permission, ...Object.values(cameraStreams(h, dev.roles.camera) ?? {})];
     const last = this._lastVisit(dev);
     return [
       h.entities,
@@ -593,6 +593,8 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     }
     this._dirty = false;
     if (this._historyFor === undefined) this._loadHistory();
+    // No longer allowed: the live view goes back to the snapshot, and only a tap brings it back
+    if (this._liveFor && !this._allowed()) return void this._setLive(null, false);
     let html = this._render();
     if (this._popup) html = html.replace(/<ha-card>([\s\S]*)<\/ha-card>\s*$/, (_, inner) => `<ha-card class="dialog-open">${inner}${this._popupHtml()}</ha-card>`);
     if (html !== this._html) {

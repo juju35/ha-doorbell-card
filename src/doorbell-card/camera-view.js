@@ -28,11 +28,23 @@ export const CameraView = (Base) =>
   class extends Base {
     // ---- What plays ------------------------------------------------------
 
-    // The live view is there: always (`camera_view: live`) or opened by a tap.
+    // `live_permission` (juju35/ha-camera#200): whether Home Assistant allows the live view now. Only `on` does: an entity
+    // that is off, missing, unknown or unavailable does not. Without the option, always.
+    _allowed() {
+      const id = this._config.live_permission;
+      return !id || this._s(id)?.state === "on";
+    }
+
+    // Always live (`camera_view: live`); with a permission, a tap is needed every time.
+    _alwaysLive() {
+      return this._config.camera_view === "live" && !this._config.live_permission;
+    }
+
+    // The live view is there: always or opened by a tap.
     _liveView(dev) {
       const id = dev.roles.camera;
-      if (!id || !this._camShown(id)) return false;
-      const on = this._config.camera_view === "live" || this._liveFor === cameraKey(dev);
+      if (!id || !this._camShown(id) || !this._allowed()) return false;
+      const on = this._alwaysLive() || this._liveFor === cameraKey(dev);
       if (!on || this._replay) return false;
       if (customElements.get("ha-camera-stream")) return true;
       // Always live, and no other card loaded Home Assistant's player yet: the snapshot until it is there.
@@ -146,7 +158,8 @@ export const CameraView = (Base) =>
 
     // A tap on the snapshot opens the live view (#35), unless the camera is always live or `live_on_tap: false`.
     _tapLive(dev) {
-      return this._config.camera_view !== "live" && this._config.live_on_tap !== false && valid(this._s(dev.roles.camera));
+      const taps = this._config.live_on_tap !== false || this._config.camera_view === "live";
+      return !this._alwaysLive() && taps && this._allowed() && valid(this._s(dev.roles.camera));
     }
 
     // Opened by a tap on the camera, closed by its cross: back to the snapshot after LIVE_MAX_MS too, or a click
@@ -156,7 +169,11 @@ export const CameraView = (Base) =>
       clearTimeout(this._liveTimer);
       if (on) {
         const id = dev.roles.camera;
-        if (!(await this._ensurePlayer(id))) return this._moreInfo(id);
+        if (!this._allowed()) return;
+        const loaded = await this._ensurePlayer(id);
+        // Taken back meanwhile: nothing starts
+        if (!this._allowed()) return;
+        if (!loaded) return this._moreInfo(id);
         this._replay = null;
         this._sound = undefined;
         this._liveFor = cameraKey(dev);
@@ -597,8 +614,9 @@ export const CameraView = (Base) =>
       const tap = this._tapLive(dev);
       const bare = this._bare;
       const name = this._s(dev.roles.camera)?.attributes?.friendly_name || this._t("opt_camera");
+      const denied = !this._allowed();
       // A tap opens the live view, then fullscreen; `live_on_tap: false`, the camera's dialog as before.
-      const target = live ? `data-action="picture" aria-pressed="${!!this._full}"` : tap ? 'data-action="live"' : `data-entity="${esc(dev.roles.camera)}"`;
+      const target = live ? `data-action="picture" aria-pressed="${!!this._full}"` : tap ? 'data-action="live"' : denied ? 'aria-disabled="true"' : `data-entity="${esc(dev.roles.camera)}"`;
       const label = live ? this._t(this._full ? "exit_full" : "fullscreen") : tap ? this._t("view_live") : name;
       const btn = (action, icon, key, extra = "") => `<button class="glass vb" data-action="${action}" title="${esc(this._t(key))}" aria-label="${esc(this._t(key))}"${extra}>${svgIcon(icon)}</button>`;
       const quiet = this._quiet(dev);
@@ -620,6 +638,7 @@ export const CameraView = (Base) =>
       ].join("");
       const notes = [
         ringing ? `<span class="glass banner">${svgIcon(ICONS.bell_ring)}<span>${esc(this._t("someone_at_door"))}</span></span>` : "",
+        denied ? `<span class="glass fdown">${svgIcon(ICONS.video_off)}<span>${esc(this._t("live_denied"))}</span></span>` : "",
         // The native camera's picture, while it stands for the Frigate one
         dev.roles.frigate ? `<span class="glass fdown">${svgIcon(ICONS.alert)}<span>${esc(this._t("frigate_down"))}</span></span>` : "",
       ].join("");
