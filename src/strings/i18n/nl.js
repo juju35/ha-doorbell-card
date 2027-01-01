@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Belgeschiedenis",
   opt_confirm_open: "Vragen voor het openen",
   opt_zoom: "Detailknop",
+  opt_animations: "Animaties",
   opt_illustration: "Geïllustreerde koptekst",
   opt_illustration_theme: "Thema van de illustratie",
   theme_auto: "Automatisch (volgt het thema)",

@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Historia dzwonków",
   opt_confirm_open: "Pytaj przed otwarciem",
   opt_zoom: "Przycisk szczegółów",
+  opt_animations: "Animacje",
   opt_illustration: "Ilustrowany nagłówek",
   opt_illustration_theme: "Motyw ilustracji",
   theme_auto: "Automatycznie (według motywu)",

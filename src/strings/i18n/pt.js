@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Histórico de toques",
   opt_confirm_open: "Perguntar antes de abrir",
   opt_zoom: "Botão de detalhe",
+  opt_animations: "Animações",
   opt_illustration: "Cabeçalho ilustrado",
   opt_illustration_theme: "Tema da ilustração",
   theme_auto: "Automático (segue o tema)",

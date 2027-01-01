@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Csöngetési előzmények",
   opt_confirm_open: "Megerősítés nyitás előtt",
   opt_zoom: "Részletek gomb",
+  opt_animations: "Animációk",
   opt_illustration: "Illusztrált fejléc",
   opt_illustration_theme: "Az illusztráció témája",
   theme_auto: "Automatikus (a témát követi)",

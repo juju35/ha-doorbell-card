@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Cronologia degli squilli",
   opt_confirm_open: "Chiedi prima di aprire",
   opt_zoom: "Pulsante dettagli",
+  opt_animations: "Animazioni",
   opt_illustration: "Intestazione illustrata",
   opt_illustration_theme: "Tema dell'illustrazione",
   theme_auto: "Automatico (segue il tema)",

@@ -67,6 +67,8 @@ export const DB_REC_STYLE = `
   .none { padding: 14px 4px; font-size: 14px; color: var(--secondary-text-color); }
   @container (max-width: 420px) { .bar select { max-width: 150px; } .ctl .lbl { display: none; } .ctl { gap: 0; padding: 4px 4px 8px; flex-wrap: nowrap; } .ctl button, .ctl a { flex: 0 1 36px; min-width: auto; padding: 0; } }
   @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 3s; } }
+  /* animations: false */
+  :host([still]) * { animation: none !important; transition: none !important; }
 `;
 
 // "10:15", "10:15:32" with `seconds`, of a moment of the day in seconds, as the language writes it

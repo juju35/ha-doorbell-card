@@ -58,6 +58,7 @@ export default {
   opt_show_history: "История на позвъняванията",
   opt_confirm_open: "Питай преди отваряне",
   opt_zoom: "Бутон за подробности",
+  opt_animations: "Анимации",
   opt_illustration: "Илюстрирано заглавие",
   opt_illustration_theme: "Тема на илюстрацията",
   theme_auto: "Автоматично (следва темата)",

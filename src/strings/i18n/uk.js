@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Історія дзвінків",
   opt_confirm_open: "Питати перед відчиненням",
   opt_zoom: "Кнопка подробиць",
+  opt_animations: "Анімації",
   opt_illustration: "Ілюстрований заголовок",
   opt_illustration_theme: "Тема ілюстрації",
   theme_auto: "Автоматично (за темою)",

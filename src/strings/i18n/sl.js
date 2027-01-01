@@ -58,6 +58,7 @@ export default {
   opt_show_history: "Zgodovina zvonjenja",
   opt_confirm_open: "Vprašaj pred odpiranjem",
   opt_zoom: "Gumb za podrobnosti",
+  opt_animations: "Animacije",
   opt_illustration: "Ilustrirana glava",
   opt_illustration_theme: "Tema ilustracije",
   theme_auto: "Samodejno (sledi temi)",

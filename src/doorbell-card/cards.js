@@ -720,7 +720,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     if (img === "none") return "";
     const anim = status.key === "ringing" ? "ringing" : status.key === "motion" || status.key === "person" ? status.key : "";
     const finish = FINISHES[this._config.color] ? this._config.color : BRAND_FINISH[dev.platform] || "dark";
-    return img === "auto" ? pictureUri(finish, status.cls, anim) : img;
+    return img === "auto" ? pictureUri(finish, status.cls, anim, this._config.animations === false) : img;
   }
 
   // Below the classic header only: the illustrated header already shows the doorbell.
