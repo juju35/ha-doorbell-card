@@ -149,6 +149,7 @@ GitHub's code search misses repos, so no result there proves nothing.
 | The camera stops behind Home Assistant's dialog of it | ha-second-home | one stream at a time on a slow link |
 | Frigate's events | ha-camera, ha-security-panel only | the others show one camera, or a summary |
 | Reolink's marks and controls over the image (detections, battery, Wi-Fi, manual recording, patrol, guard position, quick replies, warning before the siren, camera settings) | ha-camera, ha-security-panel, ha-second-home only | the two cards show one camera and only what they need of it |
+| `tap: snapshot`: a thumbnail's picture enlarged, with its source and age and no stream before *See live* | ha-camera's mini card only | the only view that shows dated pictures alone; elsewhere the camera is live, or a tap asks for it |
 | In fullscreen, a swipe or the arrow keys go to the next camera | ha-camera, ha-security-panel, ha-second-home only | one camera on the two cards |
 
 A new difference is written here in the PR that makes it; one that is not in this table is a bug.
