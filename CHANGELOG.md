@@ -1,6 +1,9 @@
 # Changelog
 
-## Unreleased
+## 1.8.1 - 2027-01-01
+
+### Fixes
+- **Header icon**: at rest, the doorbell now shows a Material Design icon, as on the other cards.
 
 ### Performance
 - The JavaScript files of the release are minified: they are about a quarter smaller, so dashboards download and read them faster. Nothing else changes.
