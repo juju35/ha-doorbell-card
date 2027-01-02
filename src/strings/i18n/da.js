@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Som i kortet",
   opt_second_lens: "Andet objektiv",
   opt_live_permission: "Live kun når den er til",
+  opt_live_ask_again: "Spørg igen om livevisning, når siden vises igen",
   opt_controls_from: "Oprindeligt kamera",
   help_controls_from: "Til et Frigate-kamera: dørklokkens eget, som vises, mens Frigate ikke er tilgængelig. Findes af sig selv",
   opt_frigate: "Frigate",

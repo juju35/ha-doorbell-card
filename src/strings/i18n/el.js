@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Όπως στην κάρτα",
   opt_second_lens: "Δεύτερος φακός",
   opt_live_permission: "Ζωντανά μόνο όταν είναι ενεργό",
+  opt_live_ask_again: "Νέο αίτημα για ζωντανή εικόνα κατά την επιστροφή στη σελίδα",
   opt_controls_from: "Εγγενής κάμερα",
   help_controls_from: "Για κάμερα του Frigate: η κάμερα του ίδιου του κουδουνιού, που παίζει όσο το Frigate δεν είναι διαθέσιμο. Βρίσκεται μόνη της",
   opt_frigate: "Frigate",

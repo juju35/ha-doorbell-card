@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Come nella scheda",
   opt_second_lens: "Secondo obiettivo",
   opt_live_permission: "Diretta solo quando è acceso",
+  opt_live_ask_again: "Richiedere di nuovo la diretta al ritorno sulla pagina",
   opt_controls_from: "Telecamera nativa",
   help_controls_from: "Per una telecamera Frigate: quella del campanello stesso, usata mentre Frigate non è disponibile. Trovata da sola",
   opt_frigate: "Frigate",

@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "As in the card",
   opt_second_lens: "Second lens",
   opt_live_permission: "Live view only while this is on",
+  opt_live_ask_again: "Ask for the live view again when the page comes back",
   opt_controls_from: "Native camera",
   help_controls_from: "For a Frigate camera: the doorbell's own, which plays while Frigate is unavailable. Found by itself",
   opt_frigate: "Frigate",

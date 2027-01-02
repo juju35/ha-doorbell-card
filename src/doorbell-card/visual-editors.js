@@ -64,6 +64,7 @@ export class DoorbellEditorBase extends HTMLElement {
       schema.push(
         { name: "camera_view", selector: { select: { mode: "dropdown", options: ["snapshot", "live"].map((v) => ({ value: v, label: tr(`view_${v}`) })) } } },
         { name: "live_permission", selector: { entity: {} } },
+        { name: "live_ask_again", selector: { boolean: {} } },
         {
           type: "grid",
           name: "",
@@ -125,7 +126,7 @@ export class DoorbellEditorBase extends HTMLElement {
   _render() {
     if (!this._hass || !this._config) return;
     const toggles = this.constructor.toggles;
-    const defaults = { ...Object.fromEntries(toggles), image: "auto", color: "auto", illustration_theme: "auto", camera_view: "snapshot", collapsed: DEFAULT_COLLAPSED, history_count: DEFAULT_HISTORY_COUNT, history_hours: DEFAULT_HISTORY_HOURS, ring_duration: DEFAULT_RING_SECONDS, refresh_interval: DEFAULT_REFRESH, auto_hide_duration: DEFAULT_AUTO_HIDE_SECONDS, fullscreen_quality: "hd", overlay_timeout: DEFAULT_OVERLAY_SECONDS, recordings_admin_only: false };
+    const defaults = { ...Object.fromEntries(toggles), image: "auto", color: "auto", illustration_theme: "auto", camera_view: "snapshot", collapsed: DEFAULT_COLLAPSED, history_count: DEFAULT_HISTORY_COUNT, history_hours: DEFAULT_HISTORY_HOURS, ring_duration: DEFAULT_RING_SECONDS, refresh_interval: DEFAULT_REFRESH, auto_hide_duration: DEFAULT_AUTO_HIDE_SECONDS, fullscreen_quality: "hd", overlay_timeout: DEFAULT_OVERLAY_SECONDS, recordings_admin_only: false, live_ask_again: false };
     if (!this._form) {
       this._form = document.createElement("ha-form");
       this._form.addEventListener("value-changed", (ev) => {

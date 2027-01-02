@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Comme dans la carte",
   opt_second_lens: "Second objectif",
   opt_live_permission: "Direct seulement si allumé",
+  opt_live_ask_again: "Redemander le direct au retour sur la page",
   opt_controls_from: "Caméra native",
   help_controls_from: "Pour une caméra Frigate : celle de la sonnette, lue pendant que Frigate est indisponible. Trouvée toute seule",
   opt_frigate: "Frigate",

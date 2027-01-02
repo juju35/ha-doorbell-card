@@ -165,7 +165,10 @@ export class DoorbellBase extends CameraView(HTMLElement) {
       if (this._full && !this._pseudo && !document.fullscreenElement) this._toggleFull(false);
     };
     document.addEventListener("fullscreenchange", this._onFullChange);
-    this._onVisibility ??= () => this._syncCamera();
+    this._onVisibility ??= () => {
+      if (document.visibilityState === "hidden") this._askAgain();
+      this._syncCamera();
+    };
     document.addEventListener("visibilitychange", this._onVisibility);
     if (typeof IntersectionObserver === "function") {
       this._observer ??= new IntersectionObserver((entries) => {
@@ -229,6 +232,7 @@ export class DoorbellBase extends CameraView(HTMLElement) {
     this._stopTalk();
     document.removeEventListener("fullscreenchange", this._onFullChange);
     this._leaveView();
+    this._again = false;
   }
 
   setConfig(config) {

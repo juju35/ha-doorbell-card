@@ -119,11 +119,13 @@ CLAUDE.md, and its line into the others'. To find one, search the sources of clo
 GitHub's code search misses repos, so no result there proves nothing.
 
 ### What is the same everywhere
-- Options, by name and default, where a repo has them: `fullscreen_quality` (`hd`), `hide_overlay`, `optical_zoom`, `second_lens` (found by itself), `recordings`, `recordings_admin_only` (`false`), `controls_from` (found by itself), `live_permission`,
+- Options, by name and default, where a repo has them: `fullscreen_quality` (`hd`), `hide_overlay`, `optical_zoom`, `second_lens` (found by itself), `recordings`, `recordings_admin_only` (`false`), `controls_from` (found by itself), `live_permission`, `live_ask_again` (`false`),
   `frigate.player` (`auto`), `frigate.sd_stream` (`{camera}_sub`), `frigate.instance`. In the settings of ha-second-home and
   ha-security-panel, Frigate's are `frigate_player` and `frigate_sd_stream`; the native camera and the instance are found by themselves.
 - Live view on permission (`live_permission`): an entity whose `on` alone allows the live view, and only after a press; off, missing, unknown or
   unavailable, no stream is asked, the one that plays stops, and it takes a new press once the permission is back.
+- Live view asked again (`live_ask_again`): the page hidden closes the live view, picture in picture included, and it waits for a press; an answer that
+  comes meanwhile starts nothing. Scrolling changes nothing.
 - Zoom: pinch, or double tap for 2.5×, up to 5×; the zoom level goes back to the whole image.
 - *Live* is said once the stream plays, never before: *Connecting…* (or the spinner, in ha-security-panel and ha-second-home) until its first frame and whenever it drops,
   told by the player (`play-watch.js`, the same in the five). A still picture is never called live.
@@ -144,7 +146,7 @@ GitHub's code search misses repos, so no result there proves nothing.
 | Hold to talk with its label, among the buttons that never fade | ha-doorbell-card | a visitor is waiting for an answer |
 | UniFi Protect's package camera is the second lens | ha-doorbell-card | the parcels, on a doorbell |
 | No pan & tilt, optical zoom, light, tracking nor siren over the image | ha-doorbell-card | a doorbell does not move |
-| No `hide_overlay`, `optical_zoom`, `second_lens` nor `live_permission` | ha-second-home, ha-security-panel | options written in YAML, in the cards |
+| No `hide_overlay`, `optical_zoom`, `second_lens`, `live_permission` nor `live_ask_again` | ha-second-home, ha-security-panel | options written in YAML, in the cards |
 | No `fullscreen_quality` setting: always `hd` | ha-security-panel, ha-second-home | a setting less |
 | No `overlay_timeout`: `camera_names: auto` hides the names and the buttons after 5 s | ha-second-home | one setting for the large camera and the still ones |
 | Always SD on the card, no HD / SD switch there; a camera without a stream asked every 10 s, not every second | ha-second-home | a second home often has a slow link |
@@ -152,6 +154,7 @@ GitHub's code search misses repos, so no result there proves nothing.
 | Frigate's events | ha-camera, ha-security-panel only | the others show one camera, or a summary |
 | Reolink's marks and controls over the image (detections, battery, Wi-Fi, manual recording, patrol, guard position, quick replies, warning before the siren, camera settings) | ha-camera, ha-security-panel, ha-second-home only | the two cards show one camera and only what they need of it |
 | `tap: snapshot`: a thumbnail's picture enlarged, with its source and age and no stream before *See live* | ha-camera's mini card only | the only view that shows dated pictures alone; elsewhere the camera is live, or a tap asks for it |
+| `photo_on_tap`: no picture asked before a press on *Photo*, which goes with the page | ha-camera only | its thumbnails are the pictures asked by themselves; the two other cards show one camera |
 | In fullscreen, a swipe or the arrow keys go to the next camera | ha-camera, ha-security-panel, ha-second-home only | one camera on the two cards |
 
 A new difference is written here in the PR that makes it; one that is not in this table is a bug.

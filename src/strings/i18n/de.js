@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Wie in der Karte",
   opt_second_lens: "Zweites Objektiv",
   opt_live_permission: "Live nur, wenn eingeschaltet",
+  opt_live_ask_again: "Live-Ansicht bei Rückkehr zur Seite erneut anfordern",
   opt_controls_from: "Native Kamera",
   help_controls_from: "Für eine Frigate-Kamera: die der Türklingel selbst, sie läuft, solange Frigate nicht verfügbar ist. Wird selbst gefunden",
   opt_frigate: "Frigate",

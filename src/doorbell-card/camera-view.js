@@ -35,9 +35,19 @@ export const CameraView = (Base) =>
       return !id || this._s(id)?.state === "on";
     }
 
-    // Always live (`camera_view: live`); with a permission, a tap is needed every time.
+    // Always live (`camera_view: live`); with a permission, a tap is needed every time, and with `live_ask_again` once the
+    // page was hidden.
     _alwaysLive() {
-      return this._config.camera_view === "live" && !this._config.live_permission;
+      return this._config.camera_view === "live" && !this._config.live_permission && !this._again;
+    }
+
+    // `live_ask_again` (juju35/ha-camera#203): the page hidden (phone locked, another app or tab) closes the live view,
+    // picture in picture included, and it waits for a tap; a player that comes meanwhile starts nothing.
+    _askAgain() {
+      if (this._config.live_ask_again !== true) return;
+      if (this._pipOn()) this._pip();
+      this._again = true;
+      this._setLive(null, false);
     }
 
     // The live view is there: always or opened by a tap.
@@ -167,12 +177,13 @@ export const CameraView = (Base) =>
     // camera's dialog opens as before.
     async _setLive(dev, on) {
       clearTimeout(this._liveTimer);
+      const ask = (this._liveAsk = (this._liveAsk || 0) + 1);
       if (on) {
         const id = dev.roles.camera;
         if (!this._allowed()) return;
         const loaded = await this._ensurePlayer(id);
         // Taken back meanwhile: nothing starts
-        if (!this._allowed()) return;
+        if (!this._allowed() || ask !== this._liveAsk) return;
         if (!loaded) return this._moreInfo(id);
         this._replay = null;
         this._sound = undefined;

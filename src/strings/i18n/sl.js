@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Kot na kartici",
   opt_second_lens: "Drugi objektiv",
   opt_live_permission: "V živo samo, ko je vklopljeno",
+  opt_live_ask_again: "Ob vrnitvi na stran znova zahtevaj prenos v živo",
   opt_controls_from: "Izvorna kamera",
   help_controls_from: "Za kamero Frigate: kamera samega zvonca, ki se predvaja, dokler Frigate ni na voljo. Najde se sama",
   opt_frigate: "Frigate",

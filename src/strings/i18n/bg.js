@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Както в картата",
   opt_second_lens: "Втори обектив",
   opt_live_permission: "На живо само когато е включено",
+  opt_live_ask_again: "Искай отново предаването на живо при връщане на страницата",
   opt_controls_from: "Собствена камера",
   help_controls_from: "За камера на Frigate: тази на самия звънец, която се показва, докато Frigate е недостъпен. Открива се сама",
   opt_frigate: "Frigate",

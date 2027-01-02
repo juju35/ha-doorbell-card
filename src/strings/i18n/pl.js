@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Jak na karcie",
   opt_second_lens: "Drugi obiektyw",
   opt_live_permission: "Na żywo tylko, gdy włączone",
+  opt_live_ask_again: "Pytaj ponownie o podgląd na żywo po powrocie na stronę",
   opt_controls_from: "Kamera natywna",
   help_controls_from: "Dla kamery Frigate: kamera samego dzwonka, odtwarzana, gdy Frigate jest niedostępny. Znajdowana samoczynnie",
   opt_frigate: "Frigate",

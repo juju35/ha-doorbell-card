@@ -217,3 +217,45 @@ test("live_permission: taken back while Home Assistant's player loads, nothing s
   assert.deepEqual(await page.evaluate(() => [sessions, !!player()]), [[], false]);
   await page.close();
 });
+
+test("live_ask_again (ha-camera#203): the page hidden closes the live view, which waits for a tap, always live or not", { skip }, async () => {
+  for (const camera_view of ["live", "snapshot"]) {
+    const page = await open({ camera_view, live_ask_again: true });
+    const show = async (state) => {
+      await page.evaluate((state) => {
+        Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+        document.dispatchEvent(new Event("visibilitychange"));
+      }, state);
+      await page.clock.runFor(400);
+    };
+    const tap = async () => {
+      await page.evaluate(() => $(".cam").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 })));
+      await page.clock.runFor(400);
+    };
+    const seen = () => page.evaluate(() => [!!player(), !!$(".cam .play")]);
+    if (camera_view === "snapshot") await tap();
+    assert.deepEqual(await seen(), [true, false], camera_view);
+    await show("hidden");
+    await show("visible");
+    assert.deepEqual(await seen(), [false, true], camera_view);
+    await tap();
+    assert.deepEqual(await seen(), [true, false], camera_view);
+    assert.deepEqual(page.errors, []);
+    await page.close();
+  }
+});
+
+test("live_ask_again: the page hidden while Home Assistant's player loads, nothing starts", { skip }, async () => {
+  const page = await open({ live_ask_again: true }, { late: true });
+  await page.evaluate(() => $(".cam").dispatchEvent(new MouseEvent("click", { bubbles: true, composed: true, detail: 1 })));
+  await page.evaluate(() => {
+    for (const state of ["hidden", "visible"]) {
+      Object.defineProperty(document, "visibilityState", { configurable: true, get: () => state });
+      document.dispatchEvent(new Event("visibilitychange"));
+    }
+    lateStream();
+  });
+  await page.clock.runFor(3000);
+  assert.deepEqual(await page.evaluate(() => [sessions, !!player()]), [[], false]);
+  await page.close();
+});

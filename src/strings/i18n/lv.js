@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Kā kartītē",
   opt_second_lens: "Otrais objektīvs",
   opt_live_permission: "Tiešraide tikai, kad ieslēgts",
+  opt_live_ask_again: "Atgriežoties lapā, tiešraidi prasīt vēlreiz",
   opt_controls_from: "Sākotnējā kamera",
   help_controls_from: "Frigate kamerai: paša zvana kamera, ko rāda, kamēr Frigate nav pieejams. Tiek atrasta pati",
   opt_frigate: "Frigate",

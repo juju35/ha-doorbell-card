@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Jako na kartě",
   opt_second_lens: "Druhý objektiv",
   opt_live_permission: "Živě jen při zapnutí",
+  opt_live_ask_again: "Po návratu na stránku znovu požádat o živý obraz",
   opt_controls_from: "Nativní kamera",
   help_controls_from: "Pro kameru Frigate: vlastní kamera zvonku, přehrává se, dokud je Frigate nedostupný. Najde se sama",
   opt_frigate: "Frigate",
