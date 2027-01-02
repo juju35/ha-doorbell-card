@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Ca în card",
   opt_second_lens: "Al doilea obiectiv",
   opt_live_permission: "Live doar când este pornit",
+  opt_live_ask_again: "Cere din nou imaginea live la revenirea în pagină",
   opt_controls_from: "Camera nativă",
   help_controls_from: "Pentru o cameră Frigate: cea a soneriei, redată cât timp Frigate este indisponibil. Găsită automat",
   opt_frigate: "Frigate",

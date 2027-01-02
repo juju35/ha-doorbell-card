@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Zoals in de kaart",
   opt_second_lens: "Tweede lens",
   opt_live_permission: "Livebeeld alleen als dit aan is",
+  opt_live_ask_again: "Livebeeld opnieuw vragen bij terugkeer op de pagina",
   opt_controls_from: "Eigen camera",
   help_controls_from: "Voor een Frigate-camera: die van de deurbel zelf, die speelt zolang Frigate niet beschikbaar is. Wordt vanzelf gevonden",
   opt_frigate: "Frigate",

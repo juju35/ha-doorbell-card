@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Как в карточке",
   opt_second_lens: "Второй объектив",
   opt_live_permission: "Эфир, только когда включено",
+  opt_live_ask_again: "Снова запрашивать прямой эфир при возврате на страницу",
   opt_controls_from: "Исходная камера",
   help_controls_from: "Для камеры Frigate: камера самого звонка, показывается, пока Frigate недоступен. Находится сама",
   opt_frigate: "Frigate",

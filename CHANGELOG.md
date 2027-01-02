@@ -1,5 +1,10 @@
 # Changelog
 
+## Unreleased
+
+### Features
+- **`live_ask_again`**: the page hidden (phone locked, another app) closes the live view, which waits for a new press when the page comes back. Scrolling changes nothing (juju35/ha-camera#203).
+
 ## 1.10.0 - 2027-01-02
 
 ### Features

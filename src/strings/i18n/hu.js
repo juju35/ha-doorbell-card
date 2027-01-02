@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Mint a kártyán",
   opt_second_lens: "Második objektív",
   opt_live_permission: "Élőkép csak bekapcsolt állapotnál",
+  opt_live_ask_again: "Élőkép újbóli kérése az oldalra visszatérve",
   opt_controls_from: "Natív kamera",
   help_controls_from: "Frigate-kamerához: a csengő saját kamerája, amely akkor látszik, amíg a Frigate nem érhető el. Magától megtalálható",
   opt_frigate: "Frigate",

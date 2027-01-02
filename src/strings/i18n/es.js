@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Como en la tarjeta",
   opt_second_lens: "Segunda lente",
   opt_live_permission: "Directo solo con esto encendido",
+  opt_live_ask_again: "Volver a pedir el directo al regresar a la página",
   opt_controls_from: "Cámara nativa",
   help_controls_from: "Para una cámara de Frigate: la del propio timbre, que se ve mientras Frigate no está disponible. Se encuentra sola",
   opt_frigate: "Frigate",

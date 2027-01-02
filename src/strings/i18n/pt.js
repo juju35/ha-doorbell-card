@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Como no cartão",
   opt_second_lens: "Segunda lente",
   opt_live_permission: "Direto só com isto ligado",
+  opt_live_ask_again: "Pedir de novo o direto ao voltar à página",
   opt_controls_from: "Câmara nativa",
   help_controls_from: "Para uma câmara do Frigate: a da própria campainha, usada enquanto o Frigate está indisponível. Encontrada sozinha",
   opt_frigate: "Frigate",

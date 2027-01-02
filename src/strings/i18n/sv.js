@@ -154,6 +154,7 @@ export default {
   opt_fullscreen_same: "Som i kortet",
   opt_second_lens: "Andra objektivet",
   opt_live_permission: "Live bara när den är på",
+  opt_live_ask_again: "Be om livebilden igen när sidan visas på nytt",
   opt_controls_from: "Egen kamera",
   help_controls_from: "För en Frigate-kamera: dörrklockans egen, som visas medan Frigate inte är tillgänglig. Hittas av sig själv",
   opt_frigate: "Frigate",
